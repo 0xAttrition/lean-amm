@@ -6,5 +6,5 @@ window.LEAN_AMM = {
   lsol: { pool: "FCYwiSDonugcEKUpMvAAuMiGhDErxG2kkLPMCkSFAYAM", mint: "LSoLDHpfdqaM4DSe76EX5Yj72ZT14UgLQFb7964QCib" }, // Lean's staked SOL
   launches: true, // the program on mainnet has OpenCurve (upgraded 2026-12-02)
   cluster: "mainnet-beta",
-  source: "https://github.com/MidTermDev/lean-amm",
+  source: "https://github.com/Lean-Client/lean-amm",
 };

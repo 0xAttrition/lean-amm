@@ -68,7 +68,7 @@
       <li>Set the minimum to <code>floor(39,486,321 × 9,950 / 10,000)</code> = 39,288,889 units of B.</li>
     </ol>
     <p>If the displayed quote fills exactly, the new reserves are 1,010 A and 3,960.513679 B. The whole 10 A joins the input reserve.</p>
-    <p><a href="https://github.com/MidTermDev/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/web/src/amm.js#L59-L105">Check the v1 quote functions</a></p>
+    <p><a href="https://github.com/Lean-Client/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/web/src/amm.js#L59-L105">Check the v1 quote functions</a></p>
   </details>
   <details>
     <summary>What changes when the route has two pools?</summary>
@@ -111,7 +111,7 @@
       <li>For <code>s</code> new shares, the pool takes <code>ceil(s × x / S)</code> and <code>ceil(s × y / S)</code>. It checks your maximum payments and minimum new shares.</li>
       <li>Redeeming <code>s</code> shares pays <code>floor(s × x / S)</code> and <code>floor(s × y / S)</code>. Both minimums must be met. Very small payouts can round down to zero on one side.</li>
     </ul>
-    <p><a href="https://github.com/MidTermDev/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/LeanAmm/Program.lean#L224-L251">See the deposit and withdrawal calculations</a></p>
+    <p><a href="https://github.com/Lean-Client/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/LeanAmm/Program.lean#L224-L251">See the deposit and withdrawal calculations</a></p>
   </details>
 </section>
 
@@ -139,7 +139,7 @@
     <summary>Which extensions and authorities can still matter?</summary>
     <p>V1 allows mint close authority, confidential transfers, interest-bearing and scaled display amounts, metadata, groups and their pointers. The pool uses raw units for its calculations. Display units can differ for a scaled or interest-bearing mint.</p>
     <p>A mint authority can issue more tokens. A freeze authority can freeze token accounts, including pool vaults. That can prevent trades or withdrawals. Check the current authorities even if the pool already exists.</p>
-    <p><a href="https://github.com/MidTermDev/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/LeanAmm/Program.lean#L114-L180">Read the v1 mint and vault checks</a></p>
+    <p><a href="https://github.com/Lean-Client/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/LeanAmm/Program.lean#L114-L180">Read the v1 mint and vault checks</a></p>
   </details>
   <details>
     <summary>Why does a SOL swap mention wrapped SOL?</summary>
@@ -170,7 +170,7 @@
     <summary>How does a swap use the stake pool?</summary>
     <p>On a SOL purchase through lSOL, the app can stake SOL and trade the resulting lSOL in one transaction. It leaves roughly 0.1% of the estimated lSOL unspent to allow for a rate change. That remainder belongs to your wallet.</p>
     <p>In the other direction the swap can receive lSOL, then redeem the specified minimum amount of lSOL from the reserve. Extra lSOL stays in your wallet. The swap limit applies to the lSOL amount. The stake program uses its own rate and fees at execution, so the SOL amount shown for the redemption is an estimate.</p>
-    <p><a href="https://github.com/MidTermDev/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/web/src/stakepool.js">See stake pool rates, fees and transaction steps</a></p>
+    <p><a href="https://github.com/Lean-Client/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/web/src/stakepool.js">See stake pool rates, fees and transaction steps</a></p>
   </details>
 </section>
 
@@ -183,7 +183,7 @@
     <summary>What does “bonded” mean?</summary>
     <p>The app tracks progress toward roughly seven times the opening price in lSOL. On the ideal curve, this happens after roughly 62% of the supply has sold. The milestone does not move the tokens to a new pool. The same curve continues trading, with no LP shares to deposit or redeem.</p>
     <p>For the price calculation, add the virtual lSOL reserve to the real one and divide by the tokens left, accounting for decimals. The displayed dollar value can move when SOL or lSOL changes price. Multiplying a marginal price by the supply says little about how much a large sale could actually return.</p>
-    <p><a href="https://github.com/MidTermDev/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/web/src/amm.js#L299-L340">Check the launch transaction</a></p>
+    <p><a href="https://github.com/Lean-Client/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/web/src/amm.js#L299-L340">Check the launch transaction</a></p>
   </details>
 </section>
 
@@ -205,21 +205,21 @@
   <h2>What the proofs cover</h2>
   <p>The v1 code is written in Lean. The arithmetic proofs describe the results of successful calculations. A separate proof compares the compiled instructions with the source under specific assumptions. Neither establishes the future value of a token or the behavior of its issuer.</p>
   <ul>
-    <li><a href="https://github.com/MidTermDev/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/LeanAmm/Math.lean">Pool formulas</a> show why swaps preserve or increase the reserve product and how rounding affects each remaining share.</li>
-    <li><a href="https://github.com/MidTermDev/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/LeanAmm/Verify.lean">Program calculations</a> connect those formulas to successful swaps, later deposits and withdrawals. The first deposit uses a separate calculation.</li>
-    <li><a href="https://github.com/MidTermDev/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/AmmSpec/Amm/AmmFinal.lean">Compiled instruction proof</a> compares the return code and account bytes for terminating runs in a model of Solana’s virtual machine, on the inputs it specifies.</li>
+    <li><a href="https://github.com/Lean-Client/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/LeanAmm/Math.lean">Pool formulas</a> show why swaps preserve or increase the reserve product and how rounding affects each remaining share.</li>
+    <li><a href="https://github.com/Lean-Client/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/LeanAmm/Verify.lean">Program calculations</a> connect those formulas to successful swaps, later deposits and withdrawals. The first deposit uses a separate calculation.</li>
+    <li><a href="https://github.com/Lean-Client/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/AmmSpec/Amm/AmmFinal.lean">Compiled instruction proof</a> compares the return code and account bytes for terminating runs in a model of Solana’s virtual machine, on the inputs it specifies.</li>
   </ul>
   <details>
     <summary>What assumptions and gaps remain?</summary>
     <p>The compiled proof assumes that a call to another program depends on its contents and account data, that a successful call keeps writable accounts within 10 MiB and that token transfers preserve account lengths.</p>
     <p>The proof covers valid swap input layouts. It excludes some account layouts used by curve openings and mixed-token operations. It does not model running out of compute or establish that the model matches the deployed runtime in every case. Tests cover end-to-end fund movements and interactions with token programs. The arithmetic proofs alone do not establish those outcomes.</p>
-    <p>The source calculations also rely on Lean’s bit-vector decision procedure for some arithmetic lemmas. The <a href="https://github.com/MidTermDev/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/README.md#what-is-proven">v1 proof notes</a> list the dependencies and excluded inputs.</p>
+    <p>The source calculations also rely on Lean’s bit-vector decision procedure for some arithmetic lemmas. The <a href="https://github.com/Lean-Client/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/README.md#what-is-proven">v1 proof notes</a> list the dependencies and excluded inputs.</p>
   </details>
   <details>
     <summary>Identify the exact v1 build</summary>
     <p>The <a href="https://explorer.solana.com/address/AMXwyCL9aEBrbEWdMEi1ro89VCwPhNrQPdeRkGCf9n8E">v1 mainnet program</a> is <code>AMXwyCL9aEBrbEWdMEi1ro89VCwPhNrQPdeRkGCf9n8E</code>.</p>
-    <p>The reference build at <a href="https://github.com/MidTermDev/lean-amm/tree/80794fab1dca45922d6600684723a74f4e146fa9">revision 80794fa</a> has 22,408 bytes and SHA-256 <code>c4f6e7e839035d6678a063f2bd9044472736e1db6e0ce46c183dd3bae0cfb48a</code>.</p>
-    <p>A program upgrade can change the deployed bytes while keeping the same address. Follow the <a href="https://github.com/MidTermDev/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/README.md#build-deploy-verify">build comparison instructions</a> and check the separate <a href="https://github.com/MidTermDev/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/AmmProofs/Deployed.lean">compiled proof</a>.</p>
+    <p>The reference build at <a href="https://github.com/Lean-Client/lean-amm/tree/80794fab1dca45922d6600684723a74f4e146fa9">revision 80794fa</a> has 22,408 bytes and SHA-256 <code>c4f6e7e839035d6678a063f2bd9044472736e1db6e0ce46c183dd3bae0cfb48a</code>.</p>
+    <p>A program upgrade can change the deployed bytes while keeping the same address. Follow the <a href="https://github.com/Lean-Client/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/README.md#build-deploy-verify">build comparison instructions</a> and check the separate <a href="https://github.com/Lean-Client/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/AmmProofs/Deployed.lean">compiled proof</a>.</p>
   </details>
 </section>
 
@@ -237,7 +237,7 @@
     <summary>Decode v1 pools and direct swaps</summary>
     <p>Check that the account owner is the v1 program, the account length is 256 bytes and the first eight bytes read <code>LEANAMM1</code>. The fee is a little-endian 16-bit value at byte 12. The mint addresses start at bytes 16 and 48, the vaults at 80 and 112, and the pool authority at 176.</p>
     <p>Real reserves start at 208 and 216, the share count at 224, and virtual reserves at 232 and 240. These values are unsigned 64-bit little-endian integers. Use integer arithmetic, including when converting base units to display amounts.</p>
-    <p>A v1 swap instruction starts with tag <code>2</code>. The direction byte is 0 for A to B or 1 for B to A. Two little-endian 64-bit integers follow, first the input amount and then the minimum output. Check the accounts against the <a href="https://github.com/MidTermDev/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/LeanAmm/Program.lean#L32-L68">v1 account and instruction layouts</a>.</p>
+    <p>A v1 swap instruction starts with tag <code>2</code>. The direction byte is 0 for A to B or 1 for B to A. Two little-endian 64-bit integers follow, first the input amount and then the minimum output. Check the accounts against the <a href="https://github.com/Lean-Client/lean-amm/blob/80794fab1dca45922d6600684723a74f4e146fa9/LeanAmm/Program.lean#L32-L68">v1 account and instruction layouts</a>.</p>
   </details>
 </section>
 
@@ -267,7 +267,7 @@
     </div>
     <p>Below 0.50%, the protocol receives half the rate. From 0.50% through 1% it receives 0.25%. Above 1% it receives 0.25% plus a tenth of the excess over 1%. The program rounds the total fee and protocol amount up separately to whole base units. LPs receive the difference.</p>
     <p>Collection mode determines whether the fee applies to input received or gross output. The protocol share follows the rate in force for that swap. When dynamic fees are enabled, the first swap after an idle period uses the preceding volatility measure. The update affects subsequent swaps.</p>
-    <p><a href="https://github.com/MidTermDev/lean-amm/blob/c340e279d1ae09b3672209550ce1e38039d9f205/LeanAmmV2/Fees.lean">Read the v2 fee formulas</a></p>
+    <p><a href="https://github.com/Lean-Client/lean-amm/blob/c340e279d1ae09b3672209550ce1e38039d9f205/LeanAmmV2/Fees.lean">Read the v2 fee formulas</a></p>
   </details>
   <details>
     <summary>How do price ranges work?</summary>
