@@ -198,7 +198,7 @@
 }
 
 /* The apex site has a market overview around the same swap component. */
-:root:not([data-client]) :is(.lc-hero,.lc-markets,.lc-guide),
+:root:not([data-client]) :is(.lc-hero,.lc-markets,.lc-presales,.lc-guide),
 :root[data-client] :is(.mk-shortcuts,#swapStrip){display:none}
 .lc-hero{color:white;align-self:start;max-width:530px}
 .lc-overline{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:650;letter-spacing:-.01em}
@@ -215,7 +215,7 @@
 :root[data-client][data-theme=night] .scene{background:#0c2180}
 :root[data-client][data-theme=night] .scene::before{filter:brightness(.65)}
 :root[data-client] .scene .swap{justify-self:end;align-self:start}
-.lc-markets,.lc-guide{margin-top:40px}
+.lc-markets,.lc-presales,.lc-guide{margin-top:40px}
 .lc-titlebar{display:flex;align-items:center;gap:20px;margin-bottom:18px}
 .lc-titlebar h2{font:680 clamp(26px,2.5vw,34px)/1.15 var(--display);letter-spacing:-.04em}
 .lc-all{display:flex;align-items:center;gap:7px;margin-left:auto;font-size:15px}
@@ -266,7 +266,7 @@
   .lc-hero h1{font-size:clamp(26px,5.8vw,38px);margin:0;letter-spacing:-.04em}
   .lc-hero :is(.lc-overline,p,.lc-links){display:none}
   :root[data-client] .scene .swap{margin-top:min(28vw,165px);justify-self:center}
-  .lc-markets,.lc-guide{margin-top:28px}
+  .lc-markets,.lc-presales,.lc-guide{margin-top:28px}
   .lc-titlebar{gap:13px;margin-bottom:14px}
   .lc-all{font-size:14px}
   .lc-features{grid-template-columns:minmax(0,1fr);gap:10px}
@@ -390,3 +390,46 @@ footer.lc-foot .wrap{display:grid;grid-template-columns:1.65fr 1fr 1fr 1fr;align
 .lc-validator{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:11px 14px;margin-top:12px;background:var(--paper-2);border-radius:11px;font-size:13px;color:var(--ink-3)}
 .lc-validator a{white-space:nowrap}
 .lc-validator.issue{background:color-mix(in srgb,var(--warn) 10%,var(--paper));color:var(--warn);font-weight:600}
+
+/* The homepage shows a read-only preview. Contributions open on Lean Launch. */
+.lc-sale-intro,.lc-sale{display:grid;gap:20px;align-items:center;padding:22px 26px}
+.lc-sale-intro{grid-template-columns:auto 1fr auto}
+.lc-sale-intro h3{font:650 20px/1.2 var(--display);letter-spacing:-.025em}
+.lc-sale-intro p{font-size:14px;color:var(--ink-3);margin:5px 0 0;line-height:1.5}
+.lc-sale-intro a{gap:9px;white-space:nowrap}
+.lc-sale{grid-template-columns:minmax(0,1.2fr) 1fr minmax(0,1.1fr) 20px;border-bottom:1px solid var(--paper-3);color:var(--ink)}
+.lc-sale:hover{background:var(--paper-2);text-decoration:none}
+.lc-sale>span{display:grid;gap:5px;min-width:0;font-size:15px}
+.lc-sale b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lc-sale small{font-size:13px;color:var(--ink-3)}
+.lc-sale em{font-style:normal;font-weight:600;color:var(--accent)}
+.lc-sale progress{display:block;appearance:none;width:100%;height:5px;overflow:hidden;border:0;border-radius:5px;background:var(--paper-3);accent-color:var(--accent)}
+.lc-sale progress::-webkit-progress-bar{background:var(--paper-3)}
+.lc-sale progress::-webkit-progress-value{background:var(--accent)}
+.lc-sale progress::-moz-progress-bar{background:var(--accent)}
+.lc-sale>span:last-child{color:var(--accent);font-size:19px}
+@media(min-width:981px) and (max-width:1120px){
+  .nav .wrap{gap:14px}
+  .nav .tabs{gap:12px}
+  .nav .tabs a{font-size:14px}
+}
+@media(max-width:740px){
+  .lc-sale-intro{grid-template-columns:46px 1fr;gap:12px;padding:18px}
+  .lc-sale-intro svg{width:100%;height:auto}
+  .lc-sale-intro h3{font-size:18px}
+  .lc-sale-intro a{grid-column:1/-1;justify-content:center}
+  .lc-sale{padding:17px 18px;gap:14px 8px;grid-template-columns:minmax(0,1fr) auto}
+  .lc-sale>span:nth-child(2){text-align:right}
+  .lc-sale>span:nth-child(3){grid-column:1/-1}
+  .lc-sale>span:last-child{display:none}
+}
+@media(max-width:455px){
+  .nav .tabs [data-view=agents]{display:none}
+}
+@media(max-width:374px){
+  .nav .tabs{gap:6px}
+  .nav .tabs [data-view=pairs] span:first-child{display:none}
+  .nav .tabs [data-view=pairs] span:last-child{text-transform:capitalize}
+  .lc-sale{padding:14px}
+  .lc-sale small{font-size:12px}
+}

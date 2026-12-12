@@ -53,11 +53,18 @@ function rpc(method,params) {
 const browser=await chromium.launch({args:["--disable-dev-shm-usage","--disk-cache-size=0"]});
 let page,stage="start";
 const errors=[];
+const launchOrigin="https://launch.leanclient.app";
+const sampleSale={presale:address(71).toBase58(),launcher:address(72).toBase58(),mint:address(73).toBase58(),
+ name:"<i>Sample</i>",symbol:"SAMPLE",raised:"8.123",maximum:"10",currency:"SOL",phase:"open",
+ opens:"2026-01-01T00:00:00.000Z",closes:"2026-01-02T00:00:00.000Z"};
+let preview={cluster:"mainnet-beta",unreadable:0,presales:[sampleSale,{ ...sampleSale, presale:address(74).toBase58(), phase:"notice" }]};
 try {
  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block",reducedMotion:"reduce"});
  await context.grantPermissions(["clipboard-read","clipboard-write"],{origin:base});
  await context.route("**/*",async route=>{
    const req=route.request(),url=new URL(req.url());
+   if(url.href===launchOrigin+"/presales.json" && req.method()==="GET")
+     return route.fulfill({status:preview?200:503,headers:{"Access-Control-Allow-Origin":base},json:preview||{}});
    if(url.origin!==base)return route.abort();
    const path=url.pathname;
    const json=(value,status=200)=>route.fulfill({status,json:value});
@@ -192,6 +199,32 @@ try {
  stage="stake alias";await page.goto(base+"/stake");await visible("#view-stake");await visible("#stValidator.issue");
  assert(await page.evaluate(()=>getComputedStyle(document.querySelector(".nav")).position==="sticky"));
  await fits();
+ stage="presale discovery";
+ await page.goto(base+"/front.html");
+ assert.equal(await page.getByRole("link",{name:"Presales",exact:true}).getAttribute("href"),launchOrigin+"/");
+ const openPreview=async()=>{
+   await page.locator("#lcPresales").scrollIntoViewIfNeeded();
+   await page.waitForFunction(()=>document.querySelector("#lcSaleStatus").textContent!=="Explore Lean Launch");
+ };
+ await openPreview();
+ assert.equal(await page.locator("#lcSales a").count(),2);
+ assert.equal(await page.locator("#lcSales a").first().getAttribute("href"),launchOrigin+"/"+sampleSale.presale);
+ assert.equal(await page.locator("#lcSales b").first().textContent(),sampleSale.name);
+ assert.equal(await page.locator("#lcSales i").count(),0);
+ assert.equal(await page.locator("#lcSales small").first().getAttribute("title"),sampleSale.launcher);
+ assert.deepEqual(await page.locator("#lcSales em").allTextContents(),["Live","Upcoming"]);
+ await fits();
+ for (const [value,message] of [
+   [{...preview,presales:[]},"No live or upcoming presales"],
+   [{...preview,cluster:"devnet"},"Presale preview unavailable"],
+   [null,"Presale preview unavailable"]
+ ]) {
+   preview=value;
+   await page.reload();
+   await openPreview();
+   assert.equal(await page.locator("#lcSales a").count(),0);
+   assert.equal(await page.locator("#lcSaleStatus").innerText(),message);
+ }
  stage="home and pool navigation";
  await page.goto(base+"/front.html");
  await visible("#lcRows .lc-entry");

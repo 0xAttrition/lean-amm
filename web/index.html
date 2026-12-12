@@ -22,10 +22,11 @@
     <a class="brand" href="#swap" aria-label="Lean AMM home"><img src="logo.svg" alt="" width="33" height="33"><span>Lean AMM</span></a>
     <nav class="tabs" aria-label="Main">
       <a href="#swap" data-view="swap">Swap</a>
-      <a href="#pairs" data-view="pairs">New pairs</a>
+      <a href="#pairs" data-view="pairs" aria-label="New pairs"><span>New&nbsp;</span><span>pairs</span></a>
       <a href="#pools" data-view="pools">Pools</a>
       <a href="#stake" data-view="stake">Stake</a>
       <a href="#launch" data-view="launch">Launch</a>
+      <a href="https://launch.leanclient.app/">Presales</a>
       <a href="/docs" data-view="docs">Docs</a>
       <a href="/agents" data-view="agents">Agents</a>
     </nav>
@@ -112,6 +113,30 @@
         </div>
         <p class="lc-caption">Estimates in USD. ≥ marks a lower bound. Check the mint before trading.</p>
       </section>
+      <section class="lc-presales" id="lcPresales" aria-labelledby="lc-sale-title">
+        <div class="lc-titlebar">
+          <h2 id="lc-sale-title">Presales</h2>
+          <a class="lc-all" href="https://launch.leanclient.app/">All presales <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="card lc-list">
+          <div id="lcSales"></div>
+          <div class="lc-sale-intro">
+            <svg aria-hidden="true" width="64" height="54" viewBox="0 0 64 54" shape-rendering="crispEdges">
+              <path fill="#99c9ff" d="M2 44h8v-2h42v2h10v4h-8v2H12v-2H2z"/>
+              <path fill="#2241cb" d="M9 36h12v10H9zm18-7h12v17H27zm18-9h12v26H45z"/>
+              <path fill="#699aff" d="M9 36h8v8H9zm18-7h8v15h-8zm18-9h8v24h-8z"/>
+              <path fill="#ffab19" d="M16 4h12v2h4v4h2v10h-2v4h-4v2H16v-2h-4v-4h-2V10h2V6h4z"/>
+              <path fill="#ffd04d" d="M16 4h10v2h4v4h2v8h-2v4h-4v2H16v-2h-4v-4h-2v-8h2V6h4z"/>
+              <path fill="#fff3bb" d="M16 6h10v2h-8v2h-2v4h-2v-4h2zM47 3h3v4h4v3h-4v4h-3v-4h-4V7h4z"/>
+              <path fill="#db7802" d="M20 10h4v8h4v2h-8z"/>
+            </svg>
+            <div><h3 id="lcSaleStatus">Explore Lean Launch</h3>
+              <p>Set a funding goal and a per-wallet limit. Everyone buys at the same final price.</p>
+            </div>
+            <a class="act primary" href="https://launch.leanclient.app/new">Create a presale <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+      </section>
       <section class="lc-guide" aria-labelledby="lc-more">
         <div class="lc-titlebar"><h2 id="lc-more">Explore Lean Client</h2><a class="lc-all" href="https://leanclient.app/docs">Project docs <span aria-hidden="true">→</span></a></div>
         <div class="lc-features">
@@ -123,7 +148,7 @@
               <path fill="#ffb32d" d="M22 2h10v2h4v2H22zM4 24h36v2H4z"/>
             </svg>
             <h3>Launch a token <span aria-hidden="true">↗</span></h3>
-            <p>Choose a quote token and curve, or plan a presale with a funding goal.</p>
+            <p>Choose a quote token and curve, then open a single-sided pool on Lean AMM.</p>
           </a>
           <a href="#stake">
             <svg aria-hidden="true" viewBox="0 0 44 40" width="44" height="40" shape-rendering="crispEdges">

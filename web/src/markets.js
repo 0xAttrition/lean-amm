@@ -1,4 +1,5 @@
 import { createChart, CrosshairMode } from "lightweight-charts";
+import { bindPresales } from "./presales.js";
 import { createMarketData } from "./marketData.js";
 import * as tokens from "./tokens.js";
 import { icon,guardIcons } from "./picker.js";
@@ -381,6 +382,7 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
     }
   }
   if(front){
+    bindPresales();
     $("lcRows").onclick=e=>{
       const link=e.target.closest("a");
       if(!link||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
