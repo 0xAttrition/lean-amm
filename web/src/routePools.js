@@ -1,6 +1,6 @@
 import { Buffer } from "buffer";
 import { ComputeBudgetProgram, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
-import { TOKEN, WSOL, ATA, ataOf } from "./amm.js";
+import { TOKEN, WSOL, ATA, ataOf, createAtaIx } from "./amm.js";
 import { V2_PROGRAM } from "./v2deployment.js";
 
 const key = k => k.toBase58();
@@ -100,8 +100,17 @@ export async function buildPoolsV2(connection,user,q,priority,swap) {
     // Carry the first leg's temporary WSOL account into the next swap.
     // Omit the second account and funding transfer, then return rent and
     // any unused SOL to this payer by closing the original account.
-    const outputAta = z.list.at(-3);
-    check(outputAta.programId.equals(ATA) && outputAta.keys[1].pubkey.equals(z.ix.keys[8].pubkey));
+    // The account builder visits mint A then mint B. If SOL is mint B,
+    // the output ATA precedes the temporary SOL setup instead of following it.
+    const outputAta = createAtaIx(user,user,side(leg,false),leg.progOut);
+    const candidates = z.list.filter(ix=>ix.programId.equals(ATA));
+    check(candidates.length===1 && outputAta.keys[1].pubkey.equals(z.ix.keys[8].pubkey));
+    const [actual] = candidates;
+    check(outputAta.data.equals(actual.data) && outputAta.keys.length===actual.keys.length &&
+      outputAta.keys.every(({pubkey,isSigner,isWritable},i)=>{
+        const k=actual.keys[i];
+        return pubkey.equals(k.pubkey) && isSigner===k.isSigner && isWritable===k.isWritable;
+      }));
     const keys = z.ix.keys.map((k,i)=>i === 7 ? {...k,pubkey:a.ix.keys[8].pubkey} : k);
     const second = new TransactionInstruction({programId:z.ix.programId,keys,data:z.ix.data});
     tx.add(...a.list.slice(0,-1),outputAta,second,a.list.at(-1));

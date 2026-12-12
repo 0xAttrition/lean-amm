@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Buffer } from "buffer";
 import { ComputeBudgetProgram, PublicKey, Transaction, TransactionInstruction, SystemProgram } from "@solana/web3.js";
 import { address, owner } from "./accounts.mjs";
-import { TOKEN, WSOL, authority, createAtaIx, ataOf } from "../src/amm.js";
+import { TOKEN, WSOL, ATA, authority, createAtaIx, ataOf } from "../src/amm.js";
 import { viaPoolsV2, buildPoolsV2 } from "../src/routes.js";
 import { V2_PROGRAM } from "../src/v2deployment.js";
 import { quoteSwap, swapTx } from "../src/v2client.js";
@@ -107,4 +107,27 @@ assert(!joined.tx.instructions.flatMap(ix=>ix.keys).some(k=>k.pubkey.equals(pubB
 assert.equal(joined.tx.instructions.filter(ix=>ix.programId.equals(SystemProgram.programId)).length,1);
 assert(joined.tx.instructions.at(-2).keys[7].pubkey.equals(pubA));
 assert.equal(joined.tx.instructions.at(-1).data[0],9);
+// Use the actual v2 builder for every ordering. The live launch path
+// has SOL on side B of both pools. No packet is signed or submitted.
+for(const firstSolA of [true,false])for(const secondSolA of [true,false]){
+  pools=[pool(21,...(firstSolA?[WSOL,from]:[from,WSOL])),pool(31,...(secondSolA?[WSOL,to]:[to,WSOL]))];
+  for(const p of pools)p.nativeRent=754475;
+  const [r]=routes(amount);
+  const quote={best:r,amount,min:r.min};
+  const packet=await build(quote);
+  const swaps=packet.tx.instructions.filter(ix=>ix.programId.equals(program));
+  assert.equal(swaps.length,2);
+  assert.equal(packet.signers.length,1);
+  assert(packet.size<=1232);
+  assert(swaps[0].keys[8].pubkey.equals(swaps[1].keys[7].pubkey));
+  assert(swaps[1].keys[8].pubkey.equals(ataOf(owner,to,TOKEN)));
+  assert.equal(packet.tx.instructions.filter(ix=>ix.programId.equals(ATA)).length,1);
+  assert.equal(packet.tx.instructions.filter(ix=>ix.programId.equals(SystemProgram.programId)).length,1);
+  await assert.rejects(build(quote,async (...args)=>{
+    const built=await swap(...args);
+    const create=built.tx.instructions.find(ix=>ix.programId.equals(ATA));
+    if(create)create.keys[2].pubkey=address(93);
+    return built;
+  }));
+}
 console.log("Atomic v2 routing, total slippage, both exact inputs and native intermediate handling passed.");
