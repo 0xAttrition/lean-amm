@@ -1,4 +1,15 @@
-# Lean AMM
+# Lean AMM v2 source snapshot
+
+[Use the current app](https://amm.leanclient.app) · [Read the v2 guide](https://amm.leanclient.app/docs#v2) · [Check mainnet evidence](https://proofs.leanclient.app/amm-v2)
+
+This branch contains an earlier v2 implementation. The deployed build went through further changes. For the matching program, hashes and replay package, use the [AMM v2 evidence page](https://proofs.leanclient.app/amm-v2).
+
+- [V2 source](LeanAmmV2) and [design notes](DESIGN-v2.md) describe the implementation in this branch.
+- [Current interface and version guide](https://github.com/Lean-Client/lean-amm) explains the live v2 pool fees, token launch options and support for existing v1 pools.
+
+## Original v1 documentation
+
+The pool formulas, fee policy, addresses and build instructions below apply to v1. In v2 the protocol share comes from the pool fee.
 
 A token exchange and launchpad on Solana mainnet, **written in Lean 4**: constant-product pools (x · y = k) and
 launch curves, compiled by [lean-svm](https://github.com/aeyakovenko/lean-svm).
