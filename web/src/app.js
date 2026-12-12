@@ -2,6 +2,8 @@
 // (amm.js and v2.js). Every transaction goes to the connected wallet for approval.
 import * as next from "./v2bridge.js";
 import { setupV2 } from "./v2page.js";
+import { asIpfs, readDocument, imageEditor, link as projectLink, problem as projectProblem, publisher } from "./v2launchArt.js";
+import { uploadHeaders } from "./projectUpload.js";
 import { supportsV1,launchpad } from "./v2launchpad.js";
 import { verifyV1 } from "./v2wire.js";
 
@@ -13,7 +15,8 @@ import * as amm from "./amm.js";
 import * as tokens from "./tokens.js";
 import * as sp from "./stakepool.js";
 import { parseUnits, plain, viaPools, routeRate, refreshTrade, freshPool } from "./trade.js";
-import { createChart, CrosshairMode } from "lightweight-charts";
+import { setupMarkets } from "./markets.js";
+import { createJupiter, buildJupiter, verifyJupiter, viaStakeV2, buildStakeV2, viaPoolsV2, buildPoolsV2 } from "./routes.js";
 import { pickToken, setUpPicker, icon, guardIcons } from "./picker.js";
 
 globalThis.Buffer = globalThis.Buffer || Buffer;
@@ -149,7 +152,7 @@ async function walletSign(tx, check, onRejected) {
     throw e;
   }
   check();
-  const signed=versionOne ? await verifyV1(tx,out.signedTransaction) : out.signedTransaction;
+  const signed=versionOne ? await verifyV1(tx,out.signedTransaction) : tx.version===0 ? await verifyJupiter(tx,out.signedTransaction) : out.signedTransaction;
   check();
   return connection.sendRawTransaction(signed, { maxRetries: 5, skipPreflight: false, preflightCommitment:"confirmed" });
 }
@@ -221,6 +224,7 @@ async function loadPools() {
   await reading;
   if (request !== poolRequest) return;
   render();
+  loadArtwork();
   await loadStakePool().catch(() => {
     if (request === poolRequest) { stakePool = null; reserveFree = 0n; stakeError = true; }
   });
@@ -229,6 +233,7 @@ async function loadPools() {
   if (request !== poolRequest) return;
   render();
   if (!$("view-token").hidden && tk.mint) { renderTokenHead(); refreshToken(); }
+  if (!$("view-pairs").hidden) markets.update();
 }
 
 /** lSOL's stake pool, and what its reserve can pay out now (less the reserve's own rent). */
@@ -258,6 +263,8 @@ async function refreshBalances() {
   const payer = user, reader = connection, request = ++balanceRequest;
   if (!payer) return;
   const accs = new Set();
+  for(const m of [sel.from,sel.to]) if(m&&m!==SOL)for(const program of [amm.TOKEN,amm.TOKEN_2022])
+    accs.add(amm.ataOf(payer,new PublicKey(m),program).toBase58());
   for (const p of pools) { const u = amm.userAccounts(p, user); accs.add(u.a.toBase58()); accs.add(u.b.toBase58()); accs.add(u.lp.toBase58()); }
   for (const [m, info] of [[open.a, open.infoA], [open.b, open.infoB]]) if (m && info) accs.add(amm.ataOf(user, new PublicKey(m), info.owner).toBase58());
   for(const p of [...next.state.pools,modern?.info].filter(Boolean)) {
@@ -336,7 +343,8 @@ function routes(from, to, amount) {
     const both = viaPools(first, second, settings.slip);
     if (both) out.push(both);
   }
-  out.push(...next.direct(from,to,amount));
+  out.push(...next.direct(from,to,amount),...viaStakeV2(from,to,amount,stakePool,next.direct),
+    ...viaPoolsV2(from,to,amount,settings.slip,next.state.pools,next.direct));
   if (!stakePool || !LSOL) return out;
   if (from === SOL && to === LSOL) out.push({ kind: "stake", out: amount ? sp.depositQuote(stakePool, amount) : 0n, fee: 0, decIn: 9, decOut: 9, progIn: T, progOut: T });
   if (from === LSOL && to === SOL) {
@@ -368,34 +376,65 @@ function quote() {
   // Honor an explicit v2 pool on market pages. The general Swap tab
   // still compares all available routes for a pair.
   const pin=next.live && !$("view-token").hidden && new URLSearchParams(location.search).get("pool");
-  const find=amount=>pin?next.direct(sel.from,sel.to,amount).filter(r=>key(r.p.address)===pin):
-    routes(sel.from,sel.to,amount);
+  const find=amount=>pin?[...next.direct(sel.from,sel.to,amount),...viaStakeV2(sel.from,sel.to,amount,stakePool,next.direct)]
+    .filter(r=>key(r.p.address)===pin) : routes(sel.from,sel.to,amount);
   const shapes = sel.to ? find(null) : [];
   const shape = shapes[0];
-  const decIn = shape ? shape.decIn : (sel.from === SOL ? 9 : tokens.info(sel.from).decimals);
-  const decOut = shape ? shape.decOut : (sel.to ? tokens.info(sel.to).decimals : null);
-  const amount = parseUnits($("swapIn").value, decIn);
+  const read=amount=>external.read({connection,from:sel.from,to:sel.to,amount,slip:settings.slip,
+    enabled:!pin && chain==="solana:mainnet"});
+  const meta=pin?{}:external.peek(connection,sel.from,sel.to);
+  const decIn=shape?.decIn ?? meta.decIn ?? (sel.from===SOL?9:tokens.info(sel.from).decimals);
+  const decOut=shape?.decOut ?? meta.decOut ?? (sel.to?tokens.info(sel.to).decimals:null);
+  const amount=decIn==null?null:parseUnits($("swapIn").value,decIn);
+  const jup=read(amount);
   const all = amount && sel.to ? find(amount) : shapes;
-  const best = amount ? all.reduce((b, r) => (!b || r.out > b.out ? r : b), null) : shape;
-  const short = amount && !best ? all.short : null; // a sale for SOL that lSOL's instant reserve can't pay
+  if (amount && jup.route && jup.decIn===decIn && jup.decOut===decOut) all.push(jup.route);
+  const best = amount ? all.reduce((b,r)=>!b || r.out>b.out ? r : b,null) : shape;
+  const short = amount && !best ? all.short : null;
   const out = best && amount ? best.out : 0n;
   let impact = 0, spot = null;
   if (best?.kind==="v2") {
     spot=next.spot(best); impact=next.impact(best,amount);
+  } else if (best && ["stakeV2","hopV2","jupiter"].includes(best.kind)) {
+    impact=best.impact;
+    if(amount && out)spot=ratio(out,decOut,amount,decIn);
   } else if (best) {
     spot = routeRate(best,settings.slip,stakePool);
     if (spot && amount && out) impact = Math.max(0, 1 - ratio(out, decOut, amount, decIn) / spot);
   }
-  const min = !best || !out ? 0n : best.kind === "sell" ? sp.withdrawQuote(stakePool, best.minL)
+  const min = !best || !out ? 0n : ["jupiter","hopV2"].includes(best.kind) ? best.min :
+    best.kind === "sell" ? sp.withdrawQuote(stakePool, best.minL)
     : best.kind === "stake" || best.kind === "unstake" ? out : amm.atLeast(out, settings.slip);
-  const progIn = best ? best.progIn : amm.TOKEN, progOut = best ? best.progOut : amm.TOKEN;
-  return { best, short, decIn, decOut, progIn, progOut, amount, out, min, impact, spot, bal: spendableOf(sel.from, progIn), count: shapes.length };
+  const progIn=best?.progIn ?? jup.progIn ?? amm.TOKEN, progOut=best?.progOut ?? jup.progOut ?? amm.TOKEN;
+  return {best,short,decIn,decOut,progIn,progOut,amount,out,min,impact,spot,bal:spendableOf(sel.from,progIn),
+    count:all.length,external:jup.status};
+}
+
+const usesV2=b=>["v2","stakeV2","hopV2"].includes(b?.kind);
+function routeWarnings(b, expanded=false) {
+  return (b.first ? next.warnings(b.first.p,expanded) : "")+next.warnings(b.p,expanded);
+}
+function routeSummary(q){
+  const line=$("routeLine"),b=q.best;
+  const checking=q.external==="loading";
+  line.hidden=!q.amount || !sel.to || (!b&&!checking);
+  if(line.hidden)return;
+  const name=!b?"Checking routes…":b.kind==="jupiter"?"Jupiter · "+b.label :
+    ({stakeV2:"Stake → Lean v2",hopV2:"Lean v2 · 2 pools",v2:"Lean v2",hop:"Lean v1 · 2 pools",
+      buy:"Stake → Lean v1",sell:"Lean v1 → Unstake",stake:"Stake SOL",unstake:"Unstake lSOL"})[b.kind]||"Lean v1";
+  const detail=!b?"":checking?"Checking Jupiter…":q.count>1?q.count+" routes compared":
+    q.external==="unavailable"?"Jupiter unavailable":"";
+  line.innerHTML=`<div><span>Route</span><b>${esc(name)}</b></div>${detail?`<small>${esc(detail)}</small>`:""}`+
+    (q.min && !["stake","unstake","sell"].includes(b.kind)?`<div><span>Minimum received</span><b>${plain(q.min,q.decOut)} ${esc(sym(sel.to))}</b></div>`:"");
 }
 
 /** The transaction for a quote's route. */
 async function buildSwap(q, previousStake) {
   const b = q.best, payer = user, priority = settings.prio;
   if (b.kind==="v2") return next.swap(connection,payer,q,priority);
+  if (b.kind==="jupiter") return buildJupiter(connection,payer,q,priority);
+  if (b.kind==="stakeV2") return buildStakeV2(connection,payer,q,priority,previousStake,next.swap);
+  if (b.kind==="hopV2") return buildPoolsV2(connection,payer,q,priority,next.swap);
   const current = await refreshTrade(connection, program, q, previousStake);
   if (b.kind === "amm") return amm.swapTx(program, b.p, payer, b.aToB, q.amount, q.min, priority);
   if (b.kind === "hop") return amm.swap2Tx(program, b.p, b.aToB, b.p2, b.aToB2, payer, q.amount, b.mid, q.min, priority);
@@ -407,7 +446,7 @@ async function buildSwap(q, previousStake) {
 /** How far below lSOL's own value an lSOL → SOL trade on the market pays (0 when it isn't one). */
 function lsolDiscount(q) {
   if (!stakePool || !q.best || sel.to !== SOL || !q.amount || !q.out) return 0;
-  const lsol = ["amm","v2"].includes(q.best.kind) && sel.from === LSOL ? q.amount : q.best.kind === "hop" && q.best.via === LSOL ? q.best.mid : 0n;
+  const lsol = ["amm","v2","jupiter"].includes(q.best.kind) && sel.from === LSOL ? q.amount : ["hop","hopV2"].includes(q.best.kind) && q.best.via === LSOL ? q.best.mid : 0n;
   if (!lsol) return 0;
   const worth = sp.withdrawQuote({ ...stakePool, solWithdrawalFee: { numerator: 0n, denominator: 0n } }, lsol);
   return worth ? 1 - Number(q.out) / Number(worth) : 0;
@@ -419,6 +458,13 @@ const impactClass = (x) => (x > 0.05 ? "bad" : x > 0.01 ? "warn" : "good");
 function fact(label, value, cls = "") { return `<div><span>${label}</span><b class="${cls}">${value}</b></div>`; }
 
 function renderSwap() {
+  const tokenView=!$("view-token").hidden;
+  $("swapInBtn").disabled=tokenView && sel.from===tk.mint;
+  $("swapOutBtn").disabled=tokenView && sel.to===tk.mint;
+  if(tokenView){
+    $("tkBuy").setAttribute("aria-pressed",sel.to===tk.mint);
+    $("tkSell").setAttribute("aria-pressed",sel.from===tk.mint);
+  }
   tokenButton($("swapInBtn"), sel.from);
   tokenButton($("swapOutBtn"), sel.to);
   $("slipLabel").textContent = `${settings.slip / 100}% slippage`;
@@ -445,22 +491,42 @@ function renderSwap() {
     const [a, b, x] = sel.inverted ? [sel.to, sel.from, 1 / q.spot] : [sel.from, sel.to, q.spot];
     const unitUsd = usdOf(10n ** BigInt(sel.inverted ? q.decOut : q.decIn), sel.inverted ? q.decOut : q.decIn, a);
     $("rateBtn").innerHTML = `1 ${esc(sym(a))} = ${num(x)} ${esc(sym(b))}${unitUsd ? ` <span style="color:var(--ink-3)">(${dollars(unitUsd)})</span>` : ""} <span aria-hidden="true">⇄</span>`;
-    $("impactLine").textContent = q.amount && q.out && q.best.p ? `${(q.impact * 100).toFixed(2)}% impact` : "";
+    $("impactLine").textContent = q.amount && q.out && (q.best.p || q.best.kind==="jupiter") ? `${(q.impact * 100).toFixed(2)}% impact` : "";
     $("impactLine").className = "impact num " + (q.amount && q.out ? impactClass(q.impact) : "");
   } else { $("rateBtn").innerHTML = ""; $("impactLine").textContent = ""; }
 
   let facts = "";
-  const isV2=q.best?.kind==="v2";
+  const isV2=usesV2(q.best);
+  routeSummary(q);
   if(modern) {
     $("vSwapInfo").hidden=!isV2;
-    const info=isV2?next.warnings(q.best.p):"";
+    const info=isV2?routeWarnings(q.best):"";
     if($("vSwapInfo").dataset.pool!==key(q.best?.p?.address||"") || $("vSwapInfo").dataset.last!==info) {
       $("vSwapInfo").dataset.pool=key(q.best?.p?.address||""); $("vSwapInfo").dataset.last=info;
       $("vSwapInfo").innerHTML=info;
     }
   }
   if(isV2) {
-    facts=next.swapFacts(q,fact)+fact("Slippage tolerance",settings.slip/100+"%");
+    const b=q.best;
+    if(b.kind==="stakeV2") {
+      const f=stakePool.solDepositFee;
+      facts+=fact("SOL deposit fee", f.denominator && f.numerator ? num(100*Number(f.numerator)/Number(f.denominator))+"%" : "0%");
+      facts+=fact("First step","Stake SOL for lSOL");
+    }
+    if(b.first)facts+=fact("First swap",esc(sym(sel.from))+" → "+esc(sym(b.via)))+
+      next.swapFacts({best:b.first,min:b.mid,impact:next.impact(b.first,q.amount)},fact);
+    if(b.leg && q.amount)facts+=fact("Second step spends",plain(b.mid,b.decMid)+" "+esc(sym(b.via)))+
+      fact("Estimated remainder",plain(b.midOut-b.mid,b.decMid)+" "+esc(sym(b.via)));
+    facts+=next.swapFacts(b.leg?{...q,best:b.leg,impact:next.impact(b.leg,b.mid)}:q,fact)+
+      fact(b.first?"Total slippage tolerance":"Slippage tolerance",settings.slip/100+"%");
+  } else if(q.best?.kind==="jupiter"){
+    const b=q.best;
+    facts=fact("Route","Jupiter · "+esc(b.label))+
+      (b.via?fact("Via",esc(sym(b.via))):"")+
+      fact("Minimum received",plain(q.min,q.decOut)+" "+esc(sym(sel.to)))+
+      fact("Price impact",(q.impact*100).toFixed(2)+"%",impactClass(q.impact))+
+      fact("Slippage tolerance",settings.slip/100+"%")+
+      fact("Account rent","New token accounts may require SOL.");
   } else if (q.best) {
     const b = q.best, cp = b.p;
     const poolLink = (x) => `<a href="${solscan("account", x.address.toBase58())}" target="_blank" rel="noopener">${tokens.short(x.address)}</a>`;
@@ -505,9 +571,10 @@ function renderSwap() {
   if (!user) { label = "Connect wallet"; ok = true; }
   else if (invalidAmount) label = "Check the amount";
   else if (!sel.to) label = "Select a token";
-  else if (q.short) label = "Not enough instant SOL right now";
-  else if (!q.best) label = q.count ? "Pool is empty" : "No pool for this pair";
   else if (!q.amount) label = "Enter an amount";
+  else if (!q.best && q.external==="loading") label = "Finding a route…";
+  else if (q.short) label = "Not enough instant SOL right now";
+  else if (!q.best) label = "No route available";
   else if (q.amount > q.bal) label = `Insufficient ${sym(sel.from)}`;
   else if (!q.out || !q.min) label = "Amount too small";
   else if (["amm","v2"].includes(q.best.kind) && lsolDiscount(q) > 0.03) { ok = true; danger = true; label = `Sell ${(lsolDiscount(q) * 100).toFixed(1)}% below lSOL's value`; }
@@ -517,6 +584,9 @@ function renderSwap() {
   const note = $("swapNote");
   const disc = lsolDiscount(q);
   if (invalidAmount) note.textContent = `Enter a positive decimal number with up to ${q.decIn} decimal places. Use a period for the decimal point.`;
+  else if (!q.amount && sel.to && !q.best) note.textContent = "Enter an amount to check available routes.";
+  else if (!q.best && q.external==="loading") note.textContent = "Checking Jupiter…";
+  else if (!q.best && q.external==="unavailable") note.textContent = "No local quote. Jupiter is unavailable for this pair right now.";
   else if (readError && !pools.length && !q.best) note.textContent = "Pool data is unavailable. Retrying shortly.";
   else if (sel.to && !loadedOnce && !q.best) note.textContent = "Checking routes…";
   else if (q.amount && q.best && (!q.out || !q.min)) note.textContent = "This amount produces no usable minimum. Adjust it or pick a different pair.";
@@ -524,13 +594,14 @@ function renderSwap() {
   else if (disc > 0.01 && q.best.kind === "hop") note.innerHTML = `<span class="warn">Routed through the SOL / lSOL market, which pays ${(disc * 100).toFixed(1)}% less than lSOL is worth.</span> <a href="#" id="sellForLsol">Sell for lSOL instead</a> (worth ${fmt(sp.withdrawQuote(stakePool, q.best.midOut), 9, 4)} SOL), then unstake after cooldown.`;
   else if (disc > 0.01) note.innerHTML = `<span class="warn">This market pays ${(disc * 100).toFixed(1)}% less than your lSOL is worth.</span> <a href="#stake" id="toUnstake">Unstake after cooldown</a>: ${fmt(sp.stakeWithdrawQuote(stakePool, q.amount), 9, 4)} SOL, ready ${inHours(epochHoursLeft())}.`;
   else if (sel.to && !q.best && !$("view-token").hidden && new URLSearchParams(location.search).has("pool")) note.innerHTML = 'This launch pool has no active route for the selected pair. <a href="#swap">Compare all routes →</a>';
-  else if (sel.to && !q.best) note.innerHTML = `No pool trades ${esc(sym(sel.from))} for ${esc(sym(sel.to))} yet. <a href="#create" id="openThis">Open a pool</a>.`;
+  else if (sel.to && !q.best) note.innerHTML = `No available route trades ${esc(sym(sel.from))} for ${esc(sym(sel.to))} yet. <a href="#create" id="openThis">Open a pool</a>.`;
   else if (sel.to && !tokens.info(sel.to).verified) note.innerHTML = `<span class="warn">${esc(sym(sel.to))} isn't verified by Jupiter.</span> Check the mint <a href="${solscan("token", sel.to)}" target="_blank" rel="noopener">${tokens.short(sel.to)}</a> is the token you mean.`;
   else note.textContent = "";
   if ($("sellForLsol")) $("sellForLsol").onclick = (e) => { e.preventDefault(); sel.to = LSOL; renderSwap(); };
   if ($("toUnstake")) $("toUnstake").onclick = () => { stake.dir = "out"; $("stIn").value = $("swapIn").value; };
   const link = $("openThis");
   if (link) link.onclick = () => { if(modern) return modern.openPair(sel.from,sel.to); open.a = sel.from; open.b = sel.to; refreshOpenMints().then(renderOpen); };
+  return q;
 }
 
 // ------------------------------------------------------------------ rendering: pools
@@ -740,20 +811,29 @@ function render() {
 // ------------------------------------------------------------------ views (#swap, #pools, #create)
 
 function showView() {
-  const views = ["swap", "token", "stake", "launch", "pools", "create"];
+  if(/^#(node|proven|parts|inside|why|works|start|build)$/.test(location.hash) && document.documentElement.hasAttribute("data-client")){
+    location.replace("/node"+location.hash);return;
+  }
+  const views = ["swap", "pairs", "token", "stake", "launch", "pools", "create"];
   const param = new URLSearchParams(location.search).get("t");
-  const tParam = param && param !== SOL && tokens.isAddress(param) ? param : null;
-  let v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : /\/stake\/?$/.test(location.pathname) ? "stake" : tParam ? "token" : "swap";
-  if (v === "token" && !tParam) v = "launch";
+  const tParam = param && tokens.isAddress(param) ? param : null;
+  let v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : /\/stake\/?$/.test(location.pathname) ? "stake" : tParam ? "token" : /^\/pairs\/?$/.test(location.pathname) ? "pairs" : "swap";
+  if (v === "token" && !tParam) v = "pairs";
   for (const id of views) $("view-" + id).hidden = id !== v;
   placeSwapCard(v === "token");
   if (v === "token") openToken(tParam);
-  const current = ({ token:"launch", create:"pools" })[v] || v;
+  else {
+    markets.close();
+    tk.selection=null;
+    if(v==="pairs")markets.update();
+    renderSwap();
+  }
+  const current = ({ token:"pairs", create:"pools" })[v] || v;
   for (const a of document.querySelectorAll(".tabs a")) {
     if (a.dataset.view === current) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
-  document.title = ({swap:"Swap", token:"Token", stake:"Stake", launch:"Launchpad", pools:"Pools", create:"New pool"})[v] + " · Lean AMM";
+  document.title = ({swap:"Swap", pairs:"New pairs", token:"Token", stake:"Stake", launch:"Launchpad", pools:"Pools", create:"New pool"})[v] + " · Lean AMM";
   if (v === "create" && !modern && !open.infoA) refreshOpenMints().then(renderOpen);
   scrollTo({ top: 0 });
 }
@@ -835,8 +915,24 @@ async function run(button, label, build, after) {
 setUpPicker();
 const choose = (title, not) => pickToken({ title, wallet: user ? heldTokens : null, not });
 
-$("swapInBtn").onclick = async () => { const m = await choose("You pay", ""); if (!m) return; if (m === sel.to) sel.to = sel.from; sel.from = m; $("swapIn").value = ""; renderSwap(); await tokens.prices([m]); renderSwap(); };
-$("swapOutBtn").onclick = async () => { const m = await choose("You receive", ""); if (!m) return; if (m === sel.from) { if (!sel.to) return; sel.from = sel.to; $("swapIn").value = ""; } sel.to = m; renderSwap(); await tokens.prices([m]); renderSwap(); };
+async function chooseSwap(input){
+  const pinned=$("view-token").hidden?"":tk.mint;
+  const m=await choose(input?"You pay":"You receive",pinned);
+  if(!m || pinned===m || pinned!==($("view-token").hidden?"":tk.mint))return;
+  if(input){
+    if(m===sel.to)sel.to=sel.from;
+    sel.from=m;$("swapIn").value="";
+  } else {
+    if(m===sel.from){if(!sel.to)return;sel.from=sel.to;$("swapIn").value="";}
+    sel.to=m;
+  }
+  tk.edited=true;
+  renderSwap();
+  await Promise.allSettled([tokens.prices([m]),refreshBalances()]);
+  renderSwap();
+}
+$("swapInBtn").onclick=()=>chooseSwap(true);
+$("swapOutBtn").onclick=()=>chooseSwap(false);
 $("swapFlip").onclick = () => {
   if (!sel.to) return;
   const current = quote();
@@ -859,7 +955,7 @@ $("rateBtn").onclick = () => { sel.inverted = !sel.inverted; renderSwap(); };
 let reviewed = null;
 $("swapGo").onclick = () => {
   if (!user) { askWallet(); return; }
-  const q = quote();
+  const q = renderSwap();
   if (!q.best || !q.amount || !q.out || !q.min || q.amount > q.bal || activeTx) return;
   reviewed = { q, from: sel.from, to: sel.to, stake:stakePool, payer:user, reader:connection, priority:settings.prio };
   $("rvIn").textContent = plain(q.amount, q.decIn);
@@ -870,15 +966,16 @@ $("swapGo").onclick = () => {
   const rate = `1 ${esc(sym(sel.from))} = ${num(ratio(q.out, q.decOut, q.amount, q.decIn))} ${esc(sym(sel.to))}`;
   const address = (label, mint) => fact(label, `<a class="address" target="_blank" rel="noopener" href="${solscan("token", mint)}">${esc(mint)}</a>`);
   const midMint = q.best.via || (["buy","sell"].includes(q.best.kind) ? LSOL : "");
-  const wrapped = ["amm","hop"].includes(q.best.kind) && [sel.from,sel.to,midMint].includes(SOL);
+  const wrapped = ["amm","hop"].includes(q.best.kind) && [sel.from,sel.to,midMint].includes(SOL) ||
+    q.best.kind==="jupiter" && [sel.from,sel.to].includes(SOL);
   $("rvFacts").innerHTML = fact("Rate", rate) + $("swapFacts").innerHTML +
     address("Pay mint",sel.from) + (midMint ? address("Via mint",midMint) : "") + address("Receive mint",sel.to) +
     (wrapped ? fact("Wrapped SOL", "Closes your associated WSOL account and returns its full balance as SOL.") : "") +
     fact("Network", "Solana mainnet · real funds") + fact("Wallet",esc(tokens.short(user)));
   if(modern){
-    const show=q.best.kind==="v2";
+    const show=usesV2(q.best);
     $("vRiskReview").hidden=$("vRiskLabel").hidden=!show;
-    $("vRiskReview").innerHTML=show?next.warnings(q.best.p,true):"";
+    $("vRiskReview").innerHTML=show?routeWarnings(q.best,true):"";
     $("vRiskConsent").checked=false;
     $("rvGo").disabled=show;
     const snapshot=reviewed;
@@ -906,7 +1003,7 @@ $("swapGo").onclick = () => {
   $("reviewDialog").showModal();
 };
 $("rvGo").onclick = () => {
-  if (reviewed?.q.best.kind==="v2" && (reviewed.simulating || !$("vRiskConsent").checked)) return;
+  if (usesV2(reviewed?.q.best) && (reviewed.simulating || !$("vRiskConsent").checked)) return;
   $("reviewDialog").close();
   const r = reviewed; reviewed = null;
   if (!r) return;
@@ -1253,33 +1350,28 @@ function v2MarketCard(p) {
     <div class="row3"><span>V2 · ${p.active?next.pct(p.rate):"Scheduled"}</span><span>${fmt(p.resB,p.decB,3)} ${esc(sym(p.mintB))}</span></div>
   </button>`;
 }
-function renderV2Market(p) {
-  const {price,cap,spot}=marketValue(p);
-  const unit=sym(p.mintB),quote=key(p.mintB);
-  if (![sel.from,sel.to].includes(quote) && !$("swapIn").value && [sel.from,sel.to].includes(tk.mint)) setTradeSide(sel.to===tk.mint);
-  tk.chart?.remove(); tk.chart=tk.series=null;
-  $("tkBond").hidden=true;
-  $("tkPrice").textContent=price?usdFmt(price):num(spot)+" "+unit;
-  $("tkChange").textContent=p.active?"V2 · current pool price":"V2 · scheduled market";
-  $("tkPx").textContent=price?usdFmt(price):num(spot)+" "+unit;
-  $("tkMcap").textContent=cap?dollars(cap):"–";
-  $("tkLiq").textContent=plain(p.resB,p.decB);
-  $("tkLiq").previousElementSibling.textContent=unit+" in pool";
-  $("tkTrades").textContent="–";
-  $("chart").innerHTML=`<div class="v-snapshot"><h3>Current pool</h3>
-    <div class="facts">${fact("Pool",`<a class="address" target="_blank" rel="noopener" href="${solscan("account",key(p.address))}">${key(p.address)}</a>`)}
-      ${fact("Tokens held",plain(p.resA,p.decA)+" "+esc(sym(p.mintA)))}
-      ${fact("Quote mint",`<a class="address" target="_blank" rel="noopener" href="${solscan("account",quote)}">${quote}</a>`)}
-      ${fact("Real reserve",plain(p.resB,p.decB)+" "+esc(unit))}
-      ${fact("Virtual quote",plain(p.virtB,p.decB)+" "+esc(unit))}
-      ${fact("Virtual tokens",plain(p.virtA,p.decA))}
-      ${fact("Swap fee",next.pct(p.rate))}
-      ${p.active?"":fact("Trading opens",esc(new Date(Number(p.activation)*1000).toLocaleString()))}</div>
-    <p class="sub">Buy with ${esc(unit)}. ${quote===LSOL?'<a href="#stake">Stake SOL to get lSOL →</a>':"Review the full quote mint before swapping."}</p>
-    <p class="sub">Only real reserves can be paid to sellers. V2 trade history is unavailable.</p>
-    <p class="sub"><a href="#swap">Compare all routes →</a></p>
-  </div>`;
-  $("tkTradeRows").innerHTML='<tr><td colspan="6">V2 trade history is unavailable.</td></tr>';
+function nativeInfo(pair) {
+  const box=$("tkBond"),p=pair.pool;
+  if(!tk.edited && !$("swapIn").value && pair.base===tk.mint && pair.quote!==tk.mint &&
+      ![sel.from,sel.to].includes(tradeBase()))setTradeSide(sel.to===tk.mint);
+  box.hidden=!p;
+  if(!p)return;
+  const row=(title,value,mint,dec)=>fact(title,fmt(value,dec)+" "+esc(sym(mint)));
+  const v2=pair.version==="v2";
+  const c=v2?null:curveState(p);
+  const pct=c?Math.min(100,c.progress*100).toFixed(1):null;
+  box.innerHTML=`<h3>${v2?"Lean v2":c?"Bonding curve":"Lean v1"} pool</h3>
+    <div class="facts">
+    ${row("Reserve A",p.resA,p.mintA,p.decA)}
+    ${row("Reserve B",p.resB,p.mintB,p.decB)}
+    ${p.virtA?row("Virtual A",p.virtA,p.mintA,p.decA):""}
+    ${p.virtB?row("Virtual B",p.virtB,p.mintB,p.decB):""}
+    ${fact("Current pool fee",v2?next.pct(p.rate):p.fee/100+"%")}
+    ${v2&&!p.active?fact("Trading opens",esc(new Date(Number(p.activation)*1000).toLocaleString())):""}
+    ${c?fact("Bonding progress",pct+"%"):""}</div>
+    ${c?`<div class="bar"><span style="width:${pct}%"></span></div>`:""}
+    ${p.virtA||p.virtB?'<p class="sub">Virtual reserves shape the price. Only real reserves are available for withdrawals and swaps.</p>':""}
+    ${v2?next.warnings(p):""}`;
 }
 
 function launchCard(p) {
@@ -1325,9 +1417,8 @@ $("lfTop").onclick = () => { feed.sort = "top"; renderFeed(); };
 
 // ------------------------------------------------------------------ token pages (?t=<mint>#token)
 
-const tk = { epochId:0, mint: null, kind: "mcap", interval: 300, chart: null, series: null, meta: new Map(), candles: [] };
-const swapHome = { parent: null, next: null };
-/** The swap card lives under the swap tab; on a token page it moves beside the chart. */
+const tk = { mint:null, selection:null, edited:false, meta:new Map() };
+const swapHome = {};
 function placeSwapCard(onToken) {
   const card = $("swapCard");
   if (!swapHome.parent) { swapHome.parent = card.parentNode; swapHome.next = card.nextSibling; }
@@ -1343,57 +1434,101 @@ const tokenPool = (mint) => pools.filter((p) => key(p.mintA) === mint || key(p.m
   .sort((a, b) => Number(amm.isCurve(b)) - Number(amm.isCurve(a)) || (b.tvl || 0) - (a.tvl || 0))[0];
 const lsolUsd = () => tokens.info(LSOL).usd || (tokens.info(SOL).usd && stakePool ? tokens.info(SOL).usd * sp.rate(stakePool) : null);
 
-/** The token's Metaplex metadata: its URI's JSON (description, links), read once. */
-async function tokenMeta(mint) {
-  if (tk.meta.has(mint)) return tk.meta.get(mint);
-  let meta = {};
-  try {
-    const [md] = PublicKey.findProgramAddressSync([Buffer.from("metadata"), amm.METADATA_PROGRAM.toBuffer(), new PublicKey(mint).toBuffer()], amm.METADATA_PROGRAM);
-    const acc = await connection.getAccountInfo(md);
-    if (acc) {
-      const b = acc.data; let o = 65;
-      const str = () => { const n = b.readUInt32LE(o); const t = b.subarray(o + 4, o + 4 + n).toString("utf8").replace(/\0+$/, ""); o += 4 + n; return t; };
-      const name = str(), symbol = str(), uri = str();
-      meta = { name, symbol, uri };
-      // (fetched only from our own hosts or for a verified token: anyone's server would see who looked)
-      const t = tokens.info(mint);
-      if (/^https:\/\//.test(uri) && (t.verified || t.trusted || tokens.ours(uri.replace("https://ipfs.io/ipfs/", "https://gateway.pinata.cloud/ipfs/")))) {
-        const j = await (await fetch(uri.replace("https://ipfs.io/ipfs/", "https://gateway.pinata.cloud/ipfs/"), { signal: AbortSignal.timeout(8000) })).json();
-        meta = { ...meta, ...j };
-      }
+/** Load Metaplex data independently of the token index. Only display text and
+ * artwork from the document. Decimals, mint and trust flags stay on chain. */
+const metadataReads=new Map();
+function tokenMeta(mint){
+  if(tk.meta.has(mint))return Promise.resolve(tk.meta.get(mint));
+  if(metadataReads.has(mint))return metadataReads.get(mint);
+  const read=async()=>{
+    const address=new PublicKey(mint);
+    const [md]=PublicKey.findProgramAddressSync([Buffer.from("metadata"),amm.METADATA_PROGRAM.toBuffer(),address.toBuffer()],amm.METADATA_PROGRAM);
+    const acc=await connection.getAccountInfo(md);
+    if(!acc?.owner.equals(amm.METADATA_PROGRAM) || acc.data[0]!==4 || !address.equals(new PublicKey(acc.data.slice(33,65))))return {};
+    const b=acc.data;let o=65;
+    const str=max=>{
+      const n=b.readUInt32LE(o);o+=4;
+      if(n>max || o+n>b.length)throw Error("Invalid metadata");
+      const text=b.subarray(o,o+n).toString("utf8").replace(/\0+$/,"").trim();
+      o+=n;return text;
+    };
+    const name=str(32),symbol=str(10),uri=str(200);
+    const meta={name,symbol,uri},t=tokens.info(mint);
+    const ipfs=asIpfs(uri);
+    let doc;
+    if(ipfs)doc=await readDocument(ipfs);
+    else if(/^https:\/\//.test(uri) && (tokens.ours(uri)||t.verified||t.trusted)){
+      const r=await fetch(uri,{signal:AbortSignal.timeout(7000),credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
+      if(r.ok)doc=await r.json();
     }
-  } catch {}
-  tk.meta.set(mint, meta);
-  return meta;
+    for(const k of ["description","image","website","external_url","telegram","twitter"]){
+      const val=doc?.[k]??doc?.extensions?.[k];
+      if(typeof val==="string")meta[k]=val.slice(0,k==="description"?4000:1024);
+    }
+    meta.image=asIpfs(meta.image)||meta.image;
+    const image=tokens.iconOf(t,meta.image);
+    if(image && !tokens.iconOf(t))tokens.remember({...t,icon:image,name:t.name||name,symbol:t.symbol||symbol});
+    tk.meta.set(mint,meta);
+    return meta;
+  };
+  const job=read().catch(()=>({})).finally(()=>metadataReads.delete(mint));
+  metadataReads.set(mint,job);
+  return job;
 }
 
+// Bound work on cold loads. Retry propagation failures after a minute.
+const thumbnailRequests=new Map();
+function loadArtwork(){
+  const missing=[...new Set(v2Markets().map(p=>key(p.mintA)))].filter(mint=>
+    !tokens.iconOf(tokens.info(mint)) && !tk.meta.has(mint) && !(thumbnailRequests.get(mint)>Date.now())).slice(0,6);
+  if(!missing.length)return;
+  for(const mint of missing)thumbnailRequests.set(mint,Date.now()+60000);
+  Promise.all(missing.map(tokenMeta)).then(()=>{
+    renderFeed();
+    if(!$("view-pairs").hidden)markets.update();
+    if(!$("view-token").hidden&&tk.mint)renderTokenHead();
+  });
+}
+
+function tradeBase(){
+  const p=markets.current(tk.mint).p;
+  const legacy=v2Market(tk.mint);
+  if(p)return p.version==="v1" && p.quote===LSOL && tk.mint!==SOL ? SOL : p.quote;
+  if(legacy)return key(legacy.mintB);
+  return tk.mint===SOL?LSOL:SOL;
+}
 function setTradeSide(buy) {
   if (!tk.mint) return;
-  const market=v2Market(tk.mint),base=market?key(market.mintB):SOL;
-  if (buy) { sel.from = base; sel.to = tk.mint; } else { sel.from = tk.mint; sel.to = base; }
-  $("tkBuy").setAttribute("aria-pressed", buy); $("tkSell").setAttribute("aria-pressed", !buy);
-  $("swapIn").value = ""; renderSwap();
+  const chosen=sel.from===tk.mint?sel.to:sel.from;
+  const base=tk.edited && chosen && chosen!==tk.mint?chosen:tradeBase();
+  if (buy) {sel.from=base;sel.to=tk.mint;} else {sel.from=tk.mint;sel.to=base;}
+  $("swapIn").value="";
+  renderSwap();
 }
-$("tkBuy").onclick = () => setTradeSide(true);
-$("tkSell").onclick = () => setTradeSide(false);
+$("tkBuy").onclick=()=>setTradeSide(true);
+$("tkSell").onclick=()=>setTradeSide(false);
 
-async function openToken(mint) {
-  if (!mint) return;
-  const market=v2Market(mint),base=market?key(market.mintB):SOL;
-  const first = tk.mint !== mint || !([sel.from,sel.to].includes(mint) && [sel.from,sel.to].includes(base));
-  tk.mint = mint;
-  if (first) { setTradeSide(true); tk.candles = []; if (tk.series) tk.series.setData([]); $("tkTradeRows").innerHTML = `<tr><td colspan="6" style="color:var(--ink-3)">Loading…</td></tr>`; scrollTo({ top: 0 }); }
-  await tokens.lookup([mint]).catch(() => {});
+function openToken(mint) {
+  const selection=location.search;
+  const first=tk.selection!==selection;
+  tk.mint=mint;
+  if(first) {
+    tk.edited=false;
+    tk.selection=selection;
+    setTradeSide(true);
+    refreshBalances().then(renderSwap).catch(()=>{});
+  }
   renderTokenHead();
-  tokenMeta(mint).then(() => renderTokenHead());
-  await refreshToken();
-
+  refreshToken();
+  Promise.allSettled([tokens.lookup([mint]),tokenMeta(mint)]).then(()=>{
+    if(tk.mint===mint && !$("view-token").hidden){renderTokenHead();renderSwap();}
+  });
 }
 
 function renderTokenHead() {
   const mint = tk.mint, t = tokens.info(mint), m = tk.meta.get(mint) || {}, p = v2Market(mint)?null:tokenPool(mint);
   const sym_ = t.symbol || m.symbol || tokens.short(mint), name = t.name || m.name || "";
-  const img = tokens.iconOf(t) || tokens.iconOf(t, m.image);
+  const img = (t.trusted && tokens.iconOf(t)) || tokens.iconOf(t,m.image) || tokens.iconOf(t);
   const c = p ? curveState(p) : null, progress = p?.progress ?? c?.progress;
   const links = [["website", m.website || m.external_url, "Website"], ["twitter", m.twitter || m.extensions?.twitter, "X"], ["telegram", m.telegram || m.extensions?.telegram, "Telegram"]]
     .filter(([, u]) => u && /^https:\/\//.test(u)).map(([, u, l]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${l} ↗</a>`).join("");
@@ -1409,123 +1544,9 @@ function renderTokenHead() {
   if (!$("view-token").hidden) document.title = `${sym_} · Lean AMM`;
 }
 
-/** USD per whole token, from a price in B (lSOL) per A's smallest unit. */
-const toUsd = (p, priceRaw) => { const u = lsolUsd(); return u ? priceRaw * 10 ** (p.decA - p.decB) * u : null; };
-const usdFmt = (x) => (x == null ? "–" : x >= 1 ? "$" + x.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "$" + x.toPrecision(3));
-
-async function refreshToken() {
-  const mint = tk.mint, p = tokenPool(mint);
-  const epochId = ++tk.epochId;
-  const market=v2Market(mint);
-  $("chart").classList.toggle("market-v2",!!market);
-  $("ckInt").parentElement.hidden=!!market;
-  if (market) return renderV2Market(market);
-  $("tkLiq").previousElementSibling.textContent="lSOL in curve";
-  const requested=new URLSearchParams(location.search).get("pool");
-  if (!p || requested) {
-    tk.chart?.remove(); tk.chart = tk.series = null;
-    $("chart").innerHTML = '<div class="chart-empty">' + (!loadedOnce ? "Looking for this market…" : requested?"This v2 market is unavailable. Check the pool address.":"No pool trades this token here yet.") + '</div>';
-    for (const id of ["tkPrice","tkChange","tkMcap","tkPx","tkLiq","tkTrades"]) $(id).textContent = "–";
-    $("tkBond").hidden = true;
-    return;
-  }
-  const aIsToken = key(p.mintA) === mint;
-  const c = curveState(p);
-  const supplyWhole = c ? c.supply / 10 ** p.decA : null;
-  const [chart, trades] = await Promise.all([
-    fetch(`${API}/chart?pool=${p.address.toBase58()}&interval=${tk.interval}`).then((r) => r.json()).catch(() => null),
-    fetch(`${API}/trades?pool=${p.address.toBase58()}&limit=40`).then((r) => r.json()).catch(() => null),
-  ]);
-  if (epochId !== tk.epochId || tk.mint !== mint || $("view-token").hidden) return;
-  // price now, from the pool as it stands
-  const eb = Number(p.resB + (p.virtB ?? 0n)), ea = Number(p.resA + (p.virtA ?? 0n));
-  const nowRaw = aIsToken ? eb / ea : ea / eb;
-  const nowUsd = aIsToken ? toUsd(p, nowRaw) : null;
-  // the newest price: the last trade's, if it is newer than the pool as last read
-  const lastTrade = trades?.trades?.[0];
-  const pxRaw = lastTrade?.price != null && aIsToken ? lastTrade.price : nowRaw;
-  const pxUsd = aIsToken ? toUsd(p, pxRaw) : null;
-  const mcap = pxUsd && supplyWhole ? pxUsd * supplyWhole : p.mcap;
-  $("tkMcap").textContent = mcap ? dollars(mcap) : "–";
-  $("tkPx").textContent = usdFmt(pxUsd ?? nowUsd);
-  $("tkLiq").textContent = `${num(Number(key(p.mintB) === LSOL ? p.resB : p.resA) / 1e9)}`;
-  $("tkTrades").textContent = p.trades24h ?? "–";
-  // bonding progress
-  if (amm.isCurve(p)) {
-    const prog = p.progress ?? c?.progress ?? 0;
-    const need = (Math.sqrt(7) - 1) * Number(p.virtB) / 1e9;
-    $("tkBond").hidden = false;
-    $("tkBond").innerHTML = `<div class="row3" style="display:flex;justify-content:space-between"><h3 style="margin:0">${prog >= 1 ? "Bonded" : "Bonding curve"}</h3><b>${(Math.min(1, prog) * 100).toFixed(1)}%</b></div>
-      <div class="bar"><span class="${prog >= 1 ? "done" : ""}" style="width:${Math.min(100, prog * 100).toFixed(1)}%"></span></div>
-      <div style="font-size:13px;color:var(--ink-3)">${prog >= 1 ? "Past $35,000 at the initial lSOL price. The curve continues." : `${num(Number(p.resB) / 1e9)} of ${num(need)} lSOL in · the bonding point is about 62% of supply sold, or $35,000 at the initial lSOL price.`}</div>`;
-  } else $("tkBond").hidden = true;
-  // chart
-  if (Array.isArray(chart?.candles)) {
-    const scale = (raw) => { const u = toUsd(p, aIsToken ? raw : 1 / raw); return u == null ? null : tk.kind === "mcap" && supplyWhole ? u * supplyWhole : u; };
-    let data = chart.candles.map((k) => ({ time: k.time, open: scale(k.open), high: scale(Math.max(k.high, k.low)), low: scale(Math.min(k.high, k.low)), close: scale(k.close) }));
-    if (!aIsToken) data = data.map((d) => ({ ...d, high: Math.max(d.high, d.low), low: Math.min(d.high, d.low) }));
-    if (chart.first && chart.first.time && (!data.length || data[0].time > chart.first.time)) {
-      const f = scale(chart.first.price), at = Math.floor(chart.first.time / tk.interval) * tk.interval;
-      if (!data.length || data[0].time > at) data.unshift({ time: at, open: f, high: f, low: f, close: f });
-    }
-    data = data.filter((d) => d.close != null);
-    drawChart(data);
-    const firstPx = data[0]?.open, lastPx = data[data.length - 1]?.close;
-    const ch = firstPx && lastPx ? lastPx / firstPx - 1 : null;
-    $("tkPrice").textContent = tk.kind === "mcap" ? (mcap ? dollars(mcap) : "–") : usdFmt(pxUsd ?? nowUsd);
-    $("tkChange").innerHTML = ch == null ? "&nbsp;" : `<span class="${ch >= 0 ? "good" : "bad"}">${ch >= 0 ? "+" : ""}${(ch * 100).toFixed(1)}%</span> <span style="color:var(--ink-3)">since launch</span>`;
-  } else {
-    tk.chart?.remove(); tk.chart = tk.series = null;
-    $("chart").innerHTML = '<div class="chart-empty">Chart unavailable. Retrying shortly.</div>';
-    $("tkPrice").textContent = "–"; $("tkChange").textContent = "";
-  }
-  // trades
-  if (Array.isArray(trades?.trades)) {
-    const dec = p.decA;
-    $("tkTradeRows").innerHTML = trades.trades.length ? trades.trades.map((x) => {
-      const buy = x.side === "buy";
-      const lsol = buy ? x.in : x.out, toks = buy ? x.out : x.in;
-      return `<tr><td>${ago(x.t)}</td><td class="${buy ? "buy" : "sell"}">${buy ? "Buy" : "Sell"}</td>
-        <td class="r">${lsol ? num(Number(lsol) / 1e9) : "–"}</td><td class="r">${toks ? num(Number(toks) / 10 ** dec) : "–"}</td>
-        <td class="r"><a href="${esc(solscan("account",x.user))}" target="_blank" rel="noopener">${esc(tokens.short(String(x.user)))}</a></td>
-        <td class="r"><a href="${esc(solscan("tx",x.sig))}" target="_blank" rel="noopener">${x.sig ? esc(String(x.sig).slice(0, 6)) + "…" : ""}</a></td></tr>`;
-    }).join("") : `<tr><td colspan="6" style="color:var(--ink-3)">No trades yet.</td></tr>`;
-  } else $("tkTradeRows").innerHTML = '<tr><td colspan="6">Recent trades unavailable. Retrying shortly.</td></tr>';
+function refreshToken() {
+  if(tk.mint && !$("view-token").hidden)markets.refresh(tk.mint);
 }
-
-function chartColors() {
-  const cs = getComputedStyle(document.documentElement);
-  const v = (n) => cs.getPropertyValue(n).trim();
-  return { bg: v("--paper"), text: v("--ink-3"), grid: v("--paper-2"), up: v("--ok") || "#00a86b", down: v("--bad") || "#e5484d", line: v("--paper-3") };
-}
-function drawChart(data) {
-  const el = $("chart");
-  if (!data.length) { tk.chart?.remove(); tk.chart = null; tk.series = null; el.innerHTML = `<div class="chart-empty">No trades yet. The chart starts with the first one.</div>`; return; }
-  if (!tk.chart) {
-    el.innerHTML = "";
-    const c = chartColors();
-    tk.chart = createChart(el, {
-      autoSize: true, height: 380,
-      layout: { background: { color: c.bg }, textColor: c.text, fontFamily: "Instrument Sans, system-ui, sans-serif" },
-      grid: { vertLines: { color: c.grid }, horzLines: { color: c.grid } },
-      rightPriceScale: { borderColor: c.line }, timeScale: { borderColor: c.line, timeVisible: true, secondsVisible: false },
-      crosshair: { mode: CrosshairMode.Normal },
-    });
-    tk.series = tk.chart.addCandlestickSeries({
-      upColor: c.up, downColor: c.down, borderUpColor: c.up, borderDownColor: c.down, wickUpColor: c.up, wickDownColor: c.down,
-      priceFormat: { type: "custom", formatter: (x) => (x >= 1000 ? "$" + (x >= 1e6 ? (x / 1e6).toFixed(2) + "M" : (x / 1e3).toFixed(1) + "K") : x >= 1 ? "$" + x.toFixed(2) : "$" + x.toPrecision(3)), minMove: 1e-12 },
-    });
-  }
-  tk.series.setData(data);
-  tk.chart.timeScale().fitContent();
-}
-// a new theme: the chart is drawn again in its colours
-new MutationObserver(() => { if (tk.chart) { tk.chart.remove(); tk.chart = null; tk.series = null; if (tk.mint && !$("view-token").hidden) refreshToken(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-$("ckMcap").onclick = () => { tk.kind = "mcap"; $("ckMcap").setAttribute("aria-pressed", true); $("ckPrice").setAttribute("aria-pressed", false); refreshToken(); };
-$("ckPrice").onclick = () => { tk.kind = "price"; $("ckMcap").setAttribute("aria-pressed", false); $("ckPrice").setAttribute("aria-pressed", true); refreshToken(); };
-$("ckInt").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; tk.interval = Number(b.dataset.i); for (const x of $("ckInt").querySelectorAll("button")) x.setAttribute("aria-pressed", x === b); refreshToken(); };
-
-// ------------------------------------------------------------------ launches
 
 const SQRT7 = Math.sqrt(7);
 /** Where a launch curve stands: its token's supply (from the curve: virtual·supply = (real + virtual)·left),
@@ -1541,17 +1562,14 @@ function curveState(p) {
 }
 
 const LAUNCH = { supply: 1_000_000_000_000_000n, decimals: 6, startUsd: 5000 };
-let launchImage = null; // a data URL, 512 px
-
-/** The image chosen, drawn into a 512-pixel square (cropped to fill), as a data URL. */
-async function squareImage(file) {
-  if (file.type === "image/gif" && file.size <= 900_000) return new Promise((r, j) => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = j; f.readAsDataURL(file); });
-  const img = await createImageBitmap(file);
-  const n = Math.min(img.width, img.height), c = document.createElement("canvas");
-  c.width = c.height = 512;
-  c.getContext("2d").drawImage(img, (img.width - n) / 2, (img.height - n) / 2, n, n, 0, 0, 512, 512);
-  const webp = c.toDataURL("image/webp", 0.9);
-  return webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/png");
+const art = imageEditor(renderLaunch);
+const publish = publisher();
+async function launchMetadata(fields, image, hosted, payer) {
+  const unchanged = () => payer === user && art.hosted === hosted && image === art.image &&
+    JSON.stringify(fields) === JSON.stringify(launchFields());
+  if (!image || !unchanged()) throw Error("The project changed. Review again.");
+  if (hosted) return {uri:hosted.uri, image:hosted.image};
+  return publish({ ...fields, image }, (body, origin) => uploadHeaders(body, {wallet, account, user}, origin), unchanged);
 }
 
 /** The virtual reserve for a $5,000 start: that much lSOL at today's SOL price and lSOL's rate. */
@@ -1563,7 +1581,8 @@ function startReserve() {
 
 function launchFields() {
   const v = (id) => $(id).value.trim();
-  return { name: v("lName"), symbol: v("lSymbol").replace(/\s/g, ""), description: v("lDesc"), website: v("lWeb"), twitter: v("lX"), telegram: v("lTg") };
+  return { name: v("lName"), symbol: v("lSymbol"), description: v("lDesc"),
+    website: projectLink(v("lWeb")), twitter: projectLink(v("lX"), "twitter"), telegram: projectLink(v("lTg"), "telegram") };
 }
 
 function renderLaunch() {
@@ -1584,35 +1603,23 @@ function renderLaunch() {
   facts += fact("Rent, paid once", "≈ 0.01 SOL");
   $("lFacts").innerHTML = facts;
   const go = $("lGo");
-  const ready = launchImage && f.name && f.symbol;
-  const bad = [f.website, f.twitter, f.telegram].some((u) => u && !/^https:\/\/\S+$/.test(u));
+  const ready = art.image && f.name && f.symbol;
+  const bad = projectProblem(f);
   let label = "Launch", ok = true;
   if (!user) label = "Connect wallet";
   else if (!cfg.launches) { label = "Launches open soon"; ok = false; }
   else if ($("lBuy").value.trim() && buy === null) { label = "Check the optional SOL amount"; ok = false; }
   else if (!stakePool) { label = "Waiting for lSOL data"; ok = false; }
   else if (!virt) { label = "Waiting for the SOL price"; ok = false; }
-  else if (!launchImage) { label = "Add an image"; ok = false; }
+  else if (!art.image) { label = "Add an image"; ok = false; }
   else if (!f.name || !f.symbol) { label = "Name and ticker"; ok = false; }
-  else if (bad) { label = "Links must start with https://"; ok = false; }
+  else if (bad) { label = bad; ok = false; }
   else if (buy && buy > spendableOf(SOL, amm.TOKEN)) { label = "Insufficient SOL"; ok = false; }
   else if (buy) label = `Launch and buy ${fmt(buy, 9)} SOL`;
   go.textContent = label; go.disabled = !ok || (user && !ready);
   $("lNote").textContent = !cfg.launches ? "The program upgrade that adds launches is on its way: everything else here works." : "";
 }
 
-async function setLaunchImage(file) {
-  if (!file) return;
-  try {
-    launchImage = await squareImage(file);
-    $("lPreview").outerHTML = `<img id="lPreview" alt="" src="${launchImage}">`;
-  } catch { toast("That image couldn't be read", "Try a PNG or JPEG.", "bad"); }
-  renderLaunch();
-}
-$("lImage").onchange = (e) => setLaunchImage(e.target.files[0]);
-$("lDrop").ondragover = (e) => { e.preventDefault(); $("lDrop").classList.add("over"); };
-$("lDrop").ondragleave = () => $("lDrop").classList.remove("over");
-$("lDrop").ondrop = (e) => { e.preventDefault(); $("lDrop").classList.remove("over"); setLaunchImage(e.dataTransfer.files[0]); };
 for (const id of ["lName", "lSymbol", "lDesc", "lWeb", "lX", "lTg", ...(next.live?[]:["lBuy"])]) $(id).oninput = renderLaunch;
 
 $("lGo").onclick = async () => {
@@ -1622,9 +1629,7 @@ $("lGo").onclick = async () => {
   let mint = null;
   const payer = user;
   const ok = await run($("lGo"), `Launch ${f.symbol}`, async () => {
-    const r = await fetch(API + "/metadata", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, image: launchImage }) });
-    const m = await r.json();
-    if (!r.ok) throw new Error(m.error || `metadata upload failed (${r.status})`);
+    const m = await launchMetadata(f, art.image, art.hosted, payer);
     const built = await amm.launchTx(connection, program, user, { name: f.name, symbol: f.symbol, uri: m.uri, supply: LAUNCH.supply, decimals: LAUNCH.decimals, quote: stakePool.mint, virtB: virt }, settings.prio);
     mint = built.pool.mintA.toBase58();
     tokens.remember({ mint, symbol: f.symbol, name: f.name, icon: m.image, decimals: LAUNCH.decimals, verified: false, trusted: false, tokenProgram: amm.TOKEN.toBase58() });
@@ -1642,9 +1647,8 @@ $("lGo").onclick = async () => {
       return sp.buyTx(program, stakePool, current, payer, buy, min, settings.prio);
     });
   }
-  launchImage = null;
+  art.reset();
   for (const id of ["lName", "lSymbol", "lDesc", "lWeb", "lX", "lTg", "lBuy"]) $(id).value = "";
-  $("lPreview").outerHTML = `<span class="ph" id="lPreview">+</span>`;
   render(); goToken(mint);
   toast(`${f.symbol} is live`, "Share this page to open the market.", "ok");
 };
@@ -1719,19 +1723,21 @@ const io = {
   balances:refreshBalances, balance:spendableOf, account:id=>solscan("account",id),
   get user(){return user;},get priority(){return settings.prio;},get slip(){return settings.slip;},
   get connection(){return connection;},get supportsV1(){return supportsV1(wallet);},
-  get image(){return launchImage;},connect:askWallet,fields:launchFields,reserve:startReserve,
+  get image(){return art.image;},get hosted(){return art.hosted;},launchMetadata,connect:askWallet,fields:launchFields,reserve:startReserve,
   openMarket(mint,pool){
     $("newTokenForm").hidden=true;
     $("newToken").setAttribute("aria-expanded","false");
     goToken(mint,pool);
   },
   reset(){
-    launchImage=null;
+    art.reset();
     for(const id of ["lName","lSymbol","lDesc","lWeb","lX","lTg","lImage","lManual"]) $(id).value="";
-    $("lPreview").outerHTML='<span class="ph" id="lPreview">+</span>';
     $("lLegacy").checked=false; $("lLock").checked=true; $("lFee").value="0.3";
   }
 };
+const external=createJupiter(renderSwap);
+const markets=setupMarkets({api:API,connection:()=>connection,pools:()=>[...next.state.pools,...pools],store,
+  ready:()=>loadedOnce,nativeInfo,onMarket(href){history.pushState(null,"",href); showView();}});
 const modern=setupV2(io);
 const pad=modern ? launchpad(io,modern) : null;
 

@@ -19,6 +19,13 @@
     <li>Check the minimum received. If it is lower than you would accept, change the amount or the slippage tolerance before you review.</li>
     <li>Compare the review with your wallet’s transaction. Check the receiving account, token amounts and network fees before signing.</li>
   </ol>
+  <h3>Which market will fill the order?</h3>
+  <p>Open <a href="/pairs">New pairs</a> to search by mint, sort by volume or save a pool on this device. Select a row to see its trades and price chart. The market selector changes the chart. A launch link that specifies a v2 pool also pins the swap to that pool. Choose <a href="/#swap">Swap</a> to compare routes again.</p>
+  <p>The app ranks the quotes it receives by output for the same input amount. Quotes can include one or two Lean pools, staking SOL into lSOL for a supported launch, or an external route through Jupiter. For example, a LEAN buy can use Meteora or Whirlpool. Jupiter can split an order or use an intermediate token. Only supported routes appear. A missing or expired quote can change the selection.</p>
+  <p>Check the venue and minimum in the review. Account rent, priority fees and network fees in SOL affect your total cost. External quotes send the mint pair, amount and tolerance to the quote service. The wallet signs locally. External venues have their own contracts and fees outside the scope of the Lean AMM proofs.</p>
+  <h3>Read the chart</h3>
+  <p>Each candle shows the open, high, low and close for the selected interval. Use the line to focus on closing prices. Valuation multiplies the price by total supply, also called fully diluted valuation (FDV). A reported circulating market cap can differ. Native charts that use today’s quote-to-dollar conversion are estimates.</p>
+  <p>The v1 index, recent finalized v2 swaps and external feeds have different coverage. A dash means a metric is unavailable. A value with ≥ is a lower bound. Partial history can omit older swaps or intervals. Always verify the mint address, especially when two tokens share a ticker.</p>
   <h3>Why a bigger trade changes the price</h3>
   <p>Imagine a pool with 1,000 A and 4,000 B. Its starting ratio is 4 B for each A. As you sell A, the pool has more A and less B. Each additional A buys a little less B. That effect on the average exchange rate is called <strong>price impact</strong>.</p>
   <p>The price follows a constant-product curve. If the reserves are <code>x</code> and <code>y</code>, the pool calculates a trade around <code>x × y = k</code>. Fees retained in the pool and rounding can increase the product. The app estimates impact by comparing your rate with the starting rate on the same route, after allowing for fees and any intermediate tokens set aside.</p>
@@ -72,8 +79,8 @@
   </details>
   <details>
     <summary>What changes when the route has two pools?</summary>
-    <p>A route from A through B to C uses two swaps in one transaction. The first must return at least the amount of B the second will spend. The second spends exactly that amount and must meet its own minimum for C. If either swap fails, neither swap takes effect.</p>
-    <p>Any extra B from the first swap remains in your wallet. Each pool charges its own fee on its own input. A route involving <a href="#lsol">staking or redeeming lSOL</a> has different limits.</p>
+    <p>A two-pool Lean route from A through B to C uses two swaps in one transaction. The first must return at least the amount of B the second will spend. The second spends exactly that amount and must meet its own minimum for C. If either swap fails, neither swap takes effect.</p>
+    <p>Any extra B from the first swap remains in your wallet. Each pool charges its own fee. Two v1 pools apply slippage per leg. A two-pool v2 quote uses the selected tolerance for the final minimum and reserves part of that tolerance for the first swap. A route involving <a href="#lsol">staking or redeeming lSOL</a> has different limits.</p>
   </details>
 </section>
 

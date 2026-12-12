@@ -19,7 +19,7 @@ const header = index.slice(0, index.indexOf('  <!-- ==='))
   .replace(/<script src="theme.js"><\/script>/, '$&\n<link rel="stylesheet" href="guide.css">')
   .replace(/<button class="iconbtn" id="settings".*?<\/button>/, "")
   .replace(/<button class="connect".*?<\/button>/, '<a class="connect" href="/#swap">Open app</a>')
-  .replace(/href="#(swap|pools|stake|launch)"/g, 'href="/#$1"');
+  .replace(/href="#(swap|pools|stake|launch|pairs)"/g, 'href="/#$1"');
 const footer = index.slice(index.indexOf("<footer>"), index.indexOf("<!-- dialogs -->"));
 const guideHero = {
   docs: ["AMM guide", "Learn how swaps, liquidity and staking work. Try a trade with example numbers, then check the details before signing."],
@@ -66,7 +66,7 @@ ${footer}<script type="module" src="guide.js"></script>
 // Keep the output allowlisted. The Lean Client stake entry serves assets under /s/.
 await rm("dist", { recursive:true, force:true });
 await mkdir("dist/s", { recursive:true });
-const shared = ["config.js","theme.js","app.js","logo.svg","lsol.png","shore.svg","style.css"];
+const shared = ["config.js","theme.js","app.js","logo.svg","lsol.png","shore.svg","style.css","markets.css"];
 if (V2_ENABLED) shared.push("v2.css");
 await writeFile("dist/index.html",index);
 for (const f of [...shared,"lsol.json","guide.css"]) await copyFile(f, join("dist",f));
@@ -78,5 +78,9 @@ for (const f of shared) {
 stake = stake.replaceAll('href="/docs', 'href="https://amm.leanclient.app/docs')
   .replaceAll('href="/agents', 'href="https://amm.leanclient.app/agents');
 await writeFile("dist/stake.html", stake);
+const front = stake.replace('href="https://amm.leanclient.app/docs" data-view="docs"', 'href="/docs" data-view="docs"')
+  .replace('<html lang="en"', '<html data-client="true" lang="en"')
+  .replace('href="https://amm.leanclient.app/docs">Docs</a>', 'href="/docs">Docs</a>');
+await writeFile("dist/front.html", front);
 for (const page of ["docs", "agents"]) await writeFile(`dist/${page}.html`, await guide(page));
 await bundle("src/guide.js", "dist/guide.js");

@@ -66,8 +66,14 @@ try {
      const {id,method,params}=req.postDataJSON();
      try { return json({jsonrpc:"2.0",id,result:rpc(method,params)}); } catch {return json({},400);}
    }
+   if(path==="/api/jupiter" && req.method()==="POST" && Object.keys(req.postDataJSON()).sort().join() === "amount,inputMint,outputMint,slippageBps") return route.fulfill({status:404,json:{}});
    if(req.method()!=="GET"){writes++;return route.abort()}
    if(path==="/backend/pools"){requests++;return outage?json({},503):json(payload);}
+   if(path==="/backend/chart")return json({
+     pool:url.searchParams.get("pool"),interval:Number(url.searchParams.get("interval")),
+     candles:[{time:1750000200,open:1,high:1.5,low:.88,close:1.2},{time:1750000500,open:1.2,high:1.5,low:.9,close:1}]
+   });
+   if(path==="/backend/trades")return json({pool:url.searchParams.get("pool"),trades:[]});
    if(path==="/backend/token-info")return json(tokens);
    if(path==="/backend/tokens")return json(Object.values(tokens).filter(t=>t.symbol===url.searchParams.get("q")));
    const file="dist"+(path==="/"?"/index.html":/^\/(agents|docs|stake)$/.test(path)?path+".html":path);
@@ -185,6 +191,37 @@ try {
  stage="stake alias";await page.goto(base+"/stake");await visible("#view-stake");
  assert(await page.evaluate(()=>getComputedStyle(document.querySelector(".nav")).position==="sticky"));
  await fits();
+ stage="market navigation";
+ await page.goto(base+"/front.html#pairs");
+ await visible(".mk-entry:nth-child(3)");
+ assert.equal(await page.getAttribute('[data-view=docs]','href'),'/docs');
+ await page.locator("#pairVenue").selectOption("v1");
+ assert.equal(await page.locator(".mk-entry").count(),2);
+ await page.locator("#pairSort [data-sort=volume]").click();
+ assert.equal(await page.locator("#pairTitles [aria-sort=descending] button").getAttribute("data-sort"),"volume");
+ await fill("pairSearch",String(first.address));
+ assert.equal(await page.locator(".mk-entry").count(),1);
+ await page.locator("[data-star]").click();
+ await fill("pairSearch","");
+ await click("pairSaved");
+ assert.equal(await page.locator(".mk-entry").count(),1);
+ await fits();
+ await page.locator(".mk-hit").click();
+ await visible("#chart canvas");
+ assert.equal(await page.locator("#mkWatch").getAttribute("aria-pressed"),"true");
+ await click("tkSell");
+ assert(await page.locator("#swapInBtn").isDisabled());
+ await click("tkBuy");
+ assert(await page.locator("#swapOutBtn").isDisabled());
+ await page.locator("[data-mode=line]").click();
+ await page.locator("[data-i='3600']").click();
+ await visible("#chart canvas");await fits();
+ await page.setViewportSize({width:1320,height:840});await fits();
+ await page.locator(".mk-crumb .back").click();
+ await visible("#view-pairs");await fits();
+ await page.locator(".tabs [data-view=swap]").click();
+ await visible("#view-swap #swapGo");
+ assert(await page.locator("#swapOutBtn").isEnabled());
  assert.equal(writes,0);assert.equal(errors.length,0);
  console.log("Browser checks passed. Reader retry, exact amount, modal controls, both routes, stale quote, wallet change, creation, docs, clipboard and stake alias.",{requests,unsigned,writes});
 } catch(e) {

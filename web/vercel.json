@@ -25,6 +25,8 @@
     }
   ],
   "rewrites": [
+    { "source": "/pairs", "destination": "/index.html" },
+    { "source": "/front", "destination": "/front.html" },
     {
       "source": "/stake",
       "destination": "/stake.html"

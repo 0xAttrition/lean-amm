@@ -258,6 +258,13 @@ export async function send(connection, payer, built, sign) {
   let packet;
   if (built.wire) {
     packet = await partialSignV1(stampV1(built.wire,blockhash),built.signers);
+  } else if (built.tx?.version === 0) {
+    if (built.signers.length || !built.tx.message.staticAccountKeys[0].equals(payer) ||
+        built.tx.message.header.numRequiredSignatures !== 1 || !built.beforeSign)
+      throw Error("Review the versioned swap again.");
+    built.beforeSign();
+    built.tx.message.recentBlockhash = blockhash;
+    packet = built.tx;
   } else {
     built.tx.feePayer = payer;
     built.tx.recentBlockhash = blockhash;

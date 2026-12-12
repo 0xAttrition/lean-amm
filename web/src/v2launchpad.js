@@ -1,3 +1,4 @@
+import { problem as projectProblem } from "./v2launchArt.js";
 import { verifyLaunchSimulation } from "./v2simulation.js";
 import { PublicKey } from "@solana/web3.js";
 import * as next from "./v2bridge.js";
@@ -77,12 +78,8 @@ export function launchpad(io,page) {
     expect(io.image,"Add an image");
     expect(f.name && f.symbol,"Enter a name and ticker");
     textField(f.name,32,"Name");textField(f.symbol,10,"Ticker");
-    for (const url of [f.website,f.twitter,f.telegram]) {
-      if (!url) continue;
-      let parsed;
-      try { parsed=new URL(url); } catch {}
-      expect(parsed && parsed.protocol==="https:" && !parsed.username && !parsed.password && !/\s/.test(url),"Check that links start with https://");
-    }
+    const issue = projectProblem(f);
+    expect(!issue,issue);
   }
   function facts(t) {
     const name=esc(quoteName(t.quote)),val=plain(t.supply,DECIMALS).replace(/^\d+/,n=>BigInt(n).toLocaleString("en-US"));
@@ -109,9 +106,9 @@ export function launchpad(io,page) {
     show("lPending",!!pending); show("lInputs",!pending);
     show("lRestore",io.user && !pending);
     show("lLockWarning",!lock());
-    $("lFormat").textContent=pending? "Check your launch" : !io.user?"New token · one transaction":modern?"One transaction · Solana v1":"Two approvals · older wallet";
+    $("lFormat").textContent=pending? "Check your launch" : !io.user?"New token · one transaction":modern?"One transaction · Solana v1":"Two transactions · older wallet";
     $("lNote").textContent=!ready?"Launches are paused until the v2 program can be verified.":
-      !io.user?"One approval requires a wallet that supports Solana v1 transactions. Other wallets can launch in two steps.":"";
+      !io.user?"A Solana v1 wallet can launch in one transaction. Other wallets can launch in two steps.":"";
     $("lFacts").textContent="";
     $("newTokenForm").classList.toggle("lc-pending",!!pending);
     if (pending) {
@@ -201,7 +198,7 @@ export function launchpad(io,page) {
     if(!io.user)return io.connect();
     if (pending) return resume();
     try {
-      const t=terms(),f=io.fields(),image=io.image,atomic=io.supportsV1;
+      const t=terms(),f=io.fields(),image=io.image,hosted=io.hosted,atomic=io.supportsV1;
       validate(f);
       expect(atomic||$("lLegacy").checked,"Choose the two-step option first.");
       const priorities=(BigInt(io.priority)*BigInt(LAUNCH_UNITS)+999999n)/1000000n;
@@ -209,13 +206,14 @@ export function launchpad(io,page) {
         title:atomic?"Launch on v2":"Set up the mint · 1 of 2",button:$("lGo"),
         details:fact("Name",esc(f.name))+fact("Ticker",esc(f.symbol))+
           [f.website,f.twitter,f.telegram].filter(Boolean).map(url=>fact("Link",esc(url))).join("")+
-          fact("Wallet approvals",atomic?"One · Solana v1":"Two · legacy")+
+          fact("Transactions",atomic?"One · Solana v1":"Two · legacy")+
+          fact("Metadata",hosted?esc(hosted.uri):"IPFS · separate upload message")+
           (atomic?facts(t)+fact("Mint authority","Revoked in this transaction")+
             fact("Priority fee",String(priorities)+" lamports"):
             fact("Initial supply","0 · your wallet holds mint authority")+fact("Next step","Mint, revoke authority and deposit")+facts(t))+
           fact("Other costs","Network fees and account rent in SOL"),
         risks:`<div class="launch-summary"><img alt="Token artwork" src="${esc(image)}"><p>${esc(f.description||"No description")}</p></div>
-          <p class="sub">The image, description and links are published to IPFS when you continue. They may remain public even if you cancel in your wallet. On-chain metadata is fixed.</p>`+
+          <p class="sub">${hosted?"This transaction uses your existing IPFS file.":"Sign a wallet message to publish your image and details through Pinata. They can stay public even if you cancel the transaction."} On-chain metadata is fixed.</p>`+
           (t.quoteWarnings.length?`<div class="v-panel"><b>Quote token permissions</b>${t.quoteWarnings.map(note=>`<p>${esc(note)}</p>`).join("")}</div>`:"")+
           (atomic && !t.lock?'<p class="danger-note">The NFT holder can withdraw liquidity immediately.</p>':""),
         consent:!atomic?"I understand this step pays rent for an empty mint. I need a second approval to launch.":
@@ -223,10 +221,7 @@ export function launchpad(io,page) {
           "I reviewed the quote mint, curve and metadata and understand the position holder can withdraw the liquidity.",
         build: async (reader,user,priority)=>{
           expect(io.supportsV1===atomic,"Wallet capabilities changed. Review again.");
-          const response=await fetch(io.api+"/metadata",{method:"POST",headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({...f,image}),signal:AbortSignal.timeout(30000)});
-          expect(response.ok,"Could not publish metadata. Check the image and retry.");
-          const metadata=await response.json();
+          const metadata=await io.launchMetadata(f,image,hosted,user);
           const params={...t,name:f.name,symbol:f.symbol,uri:metadata.uri};
           const built=atomic?await atomicLaunchTx(reader,next.program,user,params,priority):
             await launchMintTx(reader,user,params,priority);

@@ -108,7 +108,7 @@ export function warnings(pair, expanded=false) {
     ${pair.impaired?'<p class="danger-note"><b>Impaired pool.</b> The vault balance is below the amount owed.</p>':""}
     <details class="permissions" ${expanded?"open":""}><summary>${list.length?`Review ${list.length} notice${list.length===1?"":"s"}`:"Mints and permissions"}</summary>
     ${list.length?`<ul>${list.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}${controls}
-    <a href="/docs#v2-checks">How to inspect these permissions →</a></details>`;
+    <a href="https://amm.leanclient.app/docs#v2-checks">How to inspect these permissions →</a></details>`;
 }
 
 export function swapFacts(quote, fact) {

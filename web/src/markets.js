@@ -1,0 +1,309 @@
+import { createChart, CrosshairMode } from "lightweight-charts";
+import { createMarketData } from "./marketData.js";
+import * as tokens from "./tokens.js";
+import { icon,guardIcons } from "./picker.js";
+
+const $ = id => document.getElementById(id);
+const esc = text => String(text).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const known = n => n != null && Number.isFinite(n);
+const label = mint => esc(tokens.label(mint));
+const short = k => esc(tokens.short(k));
+const venue = p => p.version==="meteora" ? "Meteora" : p.version==="v2" ? "Lean v2" : "Lean v1";
+const compact = new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2});
+const amount = x => !known(x) ? "—" : Math.abs(x)>=1000 ? compact.format(x) :
+  x.toLocaleString("en-US",{maximumSignificantDigits:5});
+const usd = x => known(x) ? "$" + amount(x) : "—";
+const px = (x,unit="USD") => !known(x) ? "—" : (unit==="USD"?"$":"")+x.toLocaleString("en-US",{maximumSignificantDigits:6})+(unit==="USD"?"":" "+tokens.label(unit));
+const pct = n => !known(n) ? "—" : (n>0?"+":"")+n.toLocaleString("en-US",{maximumFractionDigits:2})+"%";
+const color = n => known(n) && n!==0 ? (n>0?"good":"bad") : "";
+const age = ts => {
+  if (!known(ts)||ts<=0) return "—";
+  const s=Math.max(0,Date.now()/1000-ts);
+  return s<60 ? "now" : s<3600? Math.floor(s/60)+"m" : s<86400 ? Math.floor(s/3600)+"h" : Math.floor(s/86400)+"d";
+};
+const vol = p => (p.volumeLowerBound && known(p.volume)?"≥ ":"")+usd(p.volume);
+const url = p => "?t="+encodeURIComponent(p.base)+"&market="+encodeURIComponent(p.id)+"#token";
+const col = [["base","Pair"],["createdAt","Age"],["price","Price"],["change","24h %"],["volume","24h vol."],["liquidity","Liquidity"],["cap","Mcap / FDV"]];
+const addr = (mint,type="account") => `<a class="address" href="https://solscan.io/${type}/${encodeURIComponent(mint)}" target="_blank" rel="noopener noreferrer">${short(mint)} ↗</a>`;
+const options = (el,items,selected) => {
+  if(JSON.stringify(items)!==el.dataset.items) {
+    el.replaceChildren(...items.map(([value,text])=>new Option(text,value)));
+    el.dataset.items=JSON.stringify(items);
+  }
+  el.value=items.some(([v])=>v===selected)?selected:items[0]?.[0]||"";
+};
+function onPress(id,prop,active) {
+  for(const el of $(id).querySelectorAll("[data-"+prop+"]")) el.setAttribute("aria-pressed",String(el.dataset[prop]===String(active)));
+}
+
+export function orderedPairs(rows,opts) {
+  const {text,quote,version,field,asc,stars,list}=opts;
+  const q=text.trim().toLowerCase();
+  const matches=p=>[p.base,p.quote,p.id,...[p.base,p.quote].flatMap(k=>[tokens.info(k).symbol,tokens.info(k).name])].some(v=>v && String(v).toLowerCase().includes(q));
+  return rows.filter(p=>(!quote||p.quote===quote)&&(!version||p.version===version)&&(!list||stars.has(p.id))&&(!q||matches(p)))
+    .sort((p,r)=>{
+      if(field==="base")return (asc?1:-1)*tokens.label(p.base).localeCompare(tokens.label(r.base));
+      const a=p[field],b=r[field];
+      if(known(a)!==known(b))return known(a)?-1:1;
+      return (known(a)&&a!==b?(asc?1:-1)*(a-b):0) || (r.createdAt||0)-(p.createdAt||0) || p.id.localeCompare(r.id);
+    });
+}
+
+export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMarket}) {
+  const service=createMarketData({api,connection});
+  let saved=[];
+  try{const s=JSON.parse(store.get("amm.favorites","[]"));if(Array.isArray(s))saved=s.filter(tokens.isAddress).slice(-500);}catch{}
+  const opts={text:"",quote:"",version:"",field:"createdAt",asc:false,stars:new Set(saved),list:false,limit:40};
+  let rows=[],syncing=null,updated=0,cacheKey="",generation=0,detail=null,side="",mode="candles",unit="price",interval=300,series=null,chart=null,chartKey="",lastChart=null;
+  function star(id){
+    opts.stars.has(id)?opts.stars.delete(id):opts.stars.add(id);
+    store.set("amm.favorites",JSON.stringify([...opts.stars].slice(-500)));
+    paint();favorite();
+  }
+  function favorite(){
+    const active=detail && opts.stars.has(detail.pair.id);
+    $("mkWatch").hidden=!detail;
+    $("mkWatch").textContent=active?"★ Saved":"☆ Save";
+    $("mkWatch").setAttribute("aria-pressed",String(!!active));
+  }
+  function paint(){
+    if($("view-pairs").hidden)return;
+    const select=$("pairQuote");
+    options(select,[["","All quotes"],...[...new Set(rows.map(p=>p.quote))].sort((a,b)=>tokens.label(a).localeCompare(tokens.label(b))).map(k=>[k,tokens.label(k)])],opts.quote);
+    opts.quote=select.value;
+    const data=orderedPairs(rows,opts);
+    $("pairCount").textContent=data.length+" pair"+(data.length===1?"":"s")+(syncing?" · updating":"");
+    $("pairSaved").textContent=opts.list?"★ Saved":"☆ Saved";
+    $("pairSaved").setAttribute("aria-pressed",String(opts.list));
+    onPress("pairSort","sort",opts.field);
+    const h=col.map(([field,name])=>`<div role="columnheader" aria-sort="${field===opts.field?opts.asc?'ascending':'descending':'none'}"><button data-sort="${field}">${name} ${field===opts.field?opts.asc?"↑":"↓":""}</button></div>`).join("");
+    if($("pairTitles").innerHTML!==h)$("pairTitles").innerHTML=h;
+    const output=data.slice(0,opts.limit).map(p=>{
+      const star=opts.stars.has(p.id);
+      const pairLabel=label(p.base)+" / "+label(p.quote);
+      const first=`<button data-star="${esc(p.id)}" aria-label="Save ${pairLabel}" aria-pressed="${star}">${star?"★":"☆"}</button>
+        <span class="mk-icons">${icon(tokens.info(p.base))}${icon(tokens.info(p.quote))}</span>
+        <span class="mk-name"><strong>${esc(tokens.info(p.base).symbol||tokens.short(p.base))} <small>/ ${label(p.quote)}</small></strong>
+        <span>${venue(p)} · ${short(p.base)}</span></span>`;
+      const valuation=usd(p.cap)+(known(p.cap)&&p.capKind==="supply"?' <small>FDV</small>':"");
+      return `<div class="mk-grid-row mk-entry" role="row">
+        <div role="cell">${first}<a class="mk-hit" href="${esc(url(p))}" aria-label="Open ${pairLabel} on ${venue(p)}"></a></div>
+        <div role="cell" title="${p.createdAt?new Date(p.createdAt*1000).toLocaleString():"Creation time unavailable"}">${age(p.createdAt)}</div>
+        <div role="cell">${esc(px(p.price))}</div><div role="cell" class="${color(p.change)}">${pct(p.change)}</div>
+        <div role="cell">${vol(p)}</div><div role="cell">${usd(p.liquidity)}</div><div role="cell">${valuation}</div>
+      </div>`;
+    }).join("");
+    const el=$("pairRows");
+    const focus=document.activeElement?.dataset.star;
+    const empty=(!ready() || syncing)&&!rows.length?"Looking for markets…":opts.list&&!opts.stars.size?"Save a pair with ☆ to find it here.":"No pairs match your filters.";
+    if(el._rendered!==output || !output){
+      el.innerHTML=output || `<div class="mk-empty">${empty}</div>`;
+      el._rendered=output;
+      guardIcons(el);
+      if(focus && tokens.isAddress(focus))el.querySelector(`[data-star="${focus}"]`)?.focus({preventScroll:true});
+    }
+    $("pairMore").hidden=data.length<=opts.limit;
+  }
+  function sorting(event){
+    const el=event.target.closest("[data-sort]");
+    if(!el)return;
+    opts.asc=event.currentTarget.id==="pairTitles" && (opts.field===el.dataset.sort?!opts.asc:el.dataset.sort==="base");
+    opts.field=el.dataset.sort;opts.limit=40;paint();
+  }
+  $("pairTitles").onclick=$("pairSort").onclick=sorting;
+  $("pairSearch").oninput=e=>{opts.text=e.target.value;opts.limit=40;paint();};
+  $("pairVenue").onchange=e=>{opts.version=e.target.value;opts.limit=40;paint();};
+  $("pairQuote").onchange=e=>{opts.quote=e.target.value;opts.limit=40;paint();};
+  $("pairSaved").onclick=()=>{opts.list=!opts.list;paint();};
+  $("pairMore").onclick=()=>{opts.limit+=40;paint();};
+  $("pairRows").onclick=e=>{
+    const el=e.target.closest("[data-star]");
+    if(el)return star(el.dataset.star);
+    const link=e.target.closest("a.mk-hit");
+    if(link&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();onMarket(link.getAttribute("href"));}
+  };
+  $("mkWatch").onclick=()=>{if(detail)star(detail.pair.id);};
+  $("mkShare").onclick=async()=>{
+    try{await navigator.clipboard.writeText(location.href);$("mkShare").textContent="Copied";setTimeout(()=>$("mkShare").textContent="Copy link",1500);}
+    catch{window.prompt("Copy market link",location.href);}
+  };
+  async function update(){
+    const list=pools(),key=list.map(p=>String(p.address)).sort().join(",");
+    rows=service.pairs(list);
+    if(!syncing && (key!==cacheKey || Date.now()-updated>45000)){
+      cacheKey=key;
+      syncing=service.discover(list).then(result=>{rows=result;updated=Date.now()}).catch(()=>{}).finally(()=>{syncing=null;paint();});
+    }
+    paint();
+    if(syncing)await syncing;
+    if(cacheKey!==pools().map(p=>String(p.address)).sort().join(","))return update();
+  }
+  function current(mint){
+    const q=new URLSearchParams(location.search),pin=q.get("pool")||q.get("market");
+    const pairs=service.pairs(pools());
+    const candidates=pairs.filter(p=>p.base===mint || p.quote===mint&&p.pool).map(p=>p.base===mint?p:service.pair(p.pool,mint)).filter(Boolean);
+    const p=pin?candidates.find(p=>p.id===pin):candidates.sort((a,b)=>(mint===tokens.LEAN?Number(b.external)-Number(a.external):0)|| (b.liquidity||0)-(a.liquidity||0))[0];
+    return {p,candidates,pin};
+  }
+
+  function trades(){
+    onPress("mkTradesFilter","side",side);
+    const rec=detail?.history;
+    const items=(rec?.trades||[]).filter(t=>!side||t.side===side).slice(0,70);
+    $("tkTradeRows").innerHTML=items.map(t=>{
+      const buy=t.side==="buy",sell=t.side==="sell";
+      const link=/^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(t.sig) ? `<a href="https://solscan.io/tx/${t.sig}" target="_blank" rel="noopener noreferrer" aria-label="Open trade on Solscan">${esc(t.sig.slice(0,5))} ↗</a>`:"—";
+      return `<tr><td title="${new Date(t.time*1000).toLocaleString()}">${age(t.time)}</td><td class="${buy?"good":sell?"bad":""}">${buy?"Buy":sell?"Sell":"—"}</td><td class="r">${esc(px(t.price,rec.currency))}</td><td class="r">${amount(t.amount)}</td><td class="r">${esc(px(t.total,rec.currency))}</td><td class="r">${link}</td></tr>`;
+    }).join("") || `<tr><td colspan="6" class="mk-empty">${!rec?"Reading trades…":(rec.unavailable||rec.tradesUnavailable)?"Recent trades are unavailable.":side?"No matching trades in this sample.":"No recent trades in this sample."}</td></tr>`;
+  }
+  $("mkTradesFilter").onclick=e=>{const b=e.target.closest("[data-side]");if(b){side=b.dataset.side;trades();}};
+  function reset(){
+    chart?.remove();chart=null;series=null;lastChart=null;chartKey="";
+    $("ckValues").textContent="";
+  }
+  function empty(text){
+    reset();$("chart").innerHTML=`<div class="chart-empty"><span>${esc(text)}</span></div>`;
+  }
+  function stats(){
+    if(!detail)return;
+    const p=detail.pair,h=detail.history;
+    const usdHistory=h?.currency==="USD";
+    const currency=h?.currency || (known(p.price)?"USD":p.quote);
+    const end=h?.candles?.at(-1)?.close;
+    const value=currency==="USD" ? (p.price??end) : (p.quotePrice??end);
+    const scaled=unit==="cap" && p.supply>0;
+    $("tkPrice").textContent=scaled&&known(value)?currency==="USD"?usd(value*p.supply):amount(value*p.supply)+" "+tokens.label(currency):px(value,currency);
+    $("mkQuote").textContent=scaled?"Fully diluted value":"Price";
+    $("mkVenueLabel").textContent=venue(p)+" · "+tokens.label(p.base)+" / "+tokens.label(p.quote);
+    $("tkChange").textContent=known(p.change)?pct(p.change)+" 24h":"";
+    $("tkChange").className=color(p.change);
+    $("ckMcap").disabled=!(p.supply>0);
+    $("ckMcap").title=p.supply>0?"Price × total supply":"Supply unavailable";
+    $("ckMcap").setAttribute("aria-pressed",String(scaled));
+    $("ckPrice").setAttribute("aria-pressed",String(!scaled));
+    $("tkMcap").previousElementSibling.textContent=p.capKind==="supply"?"FDV":"Market cap";
+    $("tkMcap").textContent=usd(p.cap);
+    $("tkLiq").textContent=usd(p.liquidity);
+    $("tkVolume").textContent=vol(p);
+    $("tkTrades").textContent=known(p.trades)?p.trades.toLocaleString("en-US"):"—";
+    $("mkSource").textContent=h ? [h.source||venue(p),currency==="USD"?"USD":tokens.label(currency),h.partial?"Partial history":"",usdHistory&&!p.external?"Current quote conversion":""].filter(Boolean).join(" · ") : "Loading market data…";
+    $("mkDetails").hidden=false;
+    $("mkDetails").innerHTML=`<h3>Market details</h3><div class="facts">
+      <div><span>Chart market</span><b>${venue(p)}</b></div>
+      <div><span>Pool</span>${addr(p.id)}</div><div><span>Base mint</span>${addr(p.base,"token")}</div>
+      <div><span>Quote mint</span>${addr(p.quote,"token")}</div>
+      <div><span>Total supply</span><b>${amount(p.supply)}</b></div>
+      <div><span>Created</span><b>${p.createdAt?new Date(p.createdAt*1000).toLocaleDateString():"—"}</b></div>
+      </div><p class="sub">${new URLSearchParams(location.search).get("pool")?"Trading is pinned to this Lean pool.":"The chart follows this pool. Your order may use a different route."}</p>`;
+    favorite();
+  }
+  function draw(){
+    if(!detail)return;
+    stats();
+    const rec=detail.history,p=detail.pair;
+    if(!rec)return empty("Reading market history…");
+    const factor=unit==="cap" && p.supply>0?p.supply:1;
+    const bars=[...new Map((rec.candles||[]).filter(b=>Number.isSafeInteger(b.time)&&b.time>0&&[b.open,b.high,b.low,b.close].every(x=>known(x)&&x>0&&Number.isFinite(x*factor))&&b.high>=Math.max(b.open,b.close)&&b.low<=Math.min(b.open,b.close)).map(b=>[b.time,{...b,open:b.open*factor,high:b.high*factor,low:b.low*factor,close:b.close*factor}])).values()].sort((a,b)=>a.time-b.time);
+    if(!bars.length)return empty(rec.unavailable?"Price history is unavailable for this market.":"No trades in this interval. Choose a longer interval to see earlier activity.");
+    const css=getComputedStyle(document.documentElement);
+    const v=k=>css.getPropertyValue("--"+k).trim();
+    const night=document.documentElement.dataset.theme==="night";
+    const up=night?"#40d7ad":"#008b70",down=night?"#ff7695":"#df4160",blue=night?"#8faaff":"#264ff4";
+    const currency=rec.currency;
+    const formatter=x=>Number.isFinite(x)?(currency==="USD"?"$":"")+(Math.abs(x)>=1000?amount(x):Number(x.toPrecision(5)).toString()):"—";
+    const key=[p.id,p.base,interval,unit,mode,currency,night].join(",");
+    if(key!==chartKey){
+      reset();chartKey=key;
+      const el=$("chart");
+      el.replaceChildren();
+      chart=createChart(el,{
+        autoSize:true,layout:{background:{color:v("paper")},textColor:v("ink-3"),fontFamily:"Geist Mono, ui-monospace, monospace",fontSize:11},
+        rightPriceScale:{scaleMargins:{top:0.12,bottom:0.24},borderVisible:false,minimumWidth:60},
+        grid:{vertLines:{visible:false},horzLines:{color:v("paper-2")}},
+        timeScale:{borderVisible:false,timeVisible:interval<86400,secondsVisible:false,rightOffset:3,barSpacing:10},
+        crosshair:{mode:CrosshairMode.Normal},handleScroll:{vertTouchDrag:false},
+        localization:{priceFormatter:formatter}
+      });
+      const props={priceFormat:{type:"custom",formatter},lastValueVisible:true,priceLineVisible:true};
+      const main=mode==="line"?chart.addAreaSeries({...props,lineWidth:2,lineColor:blue,topColor:blue+"38",bottomColor:blue+"00",crosshairMarkerRadius:4}):chart.addCandlestickSeries({...props,upColor:up,downColor:down,borderVisible:false,wickUpColor:up,wickDownColor:down});
+      const volume=chart.addHistogramSeries({priceScaleId:"volume",priceFormat:{type:"volume"},lastValueVisible:false,priceLineVisible:false});
+      volume.priceScale().applyOptions({scaleMargins:{top:0.84,bottom:0}});
+      series={main,volume};
+      chart.subscribeCrosshairMove(param=>{
+        if(!lastChart)return;
+        const i=lastChart.bars.get(param.time)||lastChart.last;
+        lastChart.legend(i);
+      });
+    }
+    const legend=b=>{
+      if(!b)return;
+      $("ckValues").innerHTML=[["O",b.open],["H",b.high],["L",b.low],["C",b.close],["Vol",b.volume]].map(([l,n])=>`<span>${l} <b class="${color(b.close-b.open)}">${l==="Vol"?amount(n):formatter(n)}</b></span>`).join("");
+    };
+    const first=!lastChart;
+    lastChart={bars:new Map(bars.map(b=>[b.time,b])),last:bars.at(-1),legend};
+    series.main.setData(mode==="line"?bars.map(b=>({time:b.time,value:b.close})):bars.map(({time,open,high,low,close})=>({time,open,high,low,close})));
+    series.volume.setData(bars.filter(b=>known(b.volume)&&b.volume>=0).map(b=>({time:b.time,value:b.volume,color:(b.close>=b.open?up:down)+"50"})));
+    legend(lastChart.last);
+    if(first)chart.timeScale().setVisibleLogicalRange({from:bars.length-Math.max(25,Math.min(bars.length+2,88)),to:bars.length+3});
+  }
+  function refresh(mint){
+    const id=++generation;
+    const selection=current(mint);
+    if(!detail || detail.pair.base!==mint || detail.pair.id!==selection.p?.id){
+      onPress("mkTradesFilter","side","");
+      side="";detail=null;favorite();
+      empty("Loading market…");
+      $("mkDetails").hidden=$("mkVenue").hidden=$("tkBond").hidden=true;
+      for(const n of ["tkPrice","tkMcap","tkVolume","tkTrades","tkLiq"])$(n).textContent="—";
+      for(const n of ["tkChange","mkVenueLabel","mkSource"])$(n).textContent="";
+      trades();
+    }
+    const load=async()=>{
+      const syncing=update();
+      const stale=()=>id!==generation||$("view-token").hidden;
+      let {p,candidates}=current(mint);
+      if(!p){
+        await syncing;if(stale())return;
+        ({p,candidates}=current(mint));
+      }
+      if(!p){
+        empty(ready()?"No matching market was found. Check the token and pool addresses.":"Looking for this pool…");
+        $("tkTradeRows").innerHTML='<tr><td colspan="6" class="mk-empty">No market selected.</td></tr>';
+        return;
+      }
+      options($("mkVenue"),candidates.map(item=>[item.id,venue(item)+" · "+tokens.label(item.quote)+" · "+tokens.short(item.id)]),p.id);
+      $("mkVenue").hidden=candidates.length<2;
+      if(!detail)detail={pair:p,history:null};
+      else detail.pair=p;
+      stats();nativeInfo(p);
+      const old=detail.history;
+      const data=service.history(p,interval).catch(()=>null);
+      syncing.then(()=>{if(!stale()&&detail){detail.pair=current(mint).p||p;stats();}});
+      const result=await data;if(stale())return;
+      if(!result || result.unavailable && old?.candles?.length){
+        if(old?.candles?.length){$("mkSource").textContent="Refresh unavailable · showing last sample";return;}
+      }
+      detail.pair=current(mint).p||p;
+      detail.history=result||{candles:[],trades:[],currency:"USD",unavailable:true};
+      trades();draw();
+    };
+    load().catch(()=>{if(id===generation){empty("Unable to read this market right now.");$("mkSource").textContent="Refresh pending";}});
+  }
+  $("mkVenue").onchange=e=>{if(detail)onMarket(url({base:detail.pair.base,id:e.target.value}));};
+  $("ckPrice").onclick=()=>{unit="price";draw();};
+  $("ckMcap").onclick=()=>{unit="cap";draw();};
+  $("ckInt").onclick=e=>{
+    const b=e.target.closest("[data-i]");
+    if(!b||!detail)return;
+    interval=Number(b.dataset.i);onPress("ckInt","i",interval);
+    detail.history=null;draw();trades();refresh(detail.pair.base);
+  };
+  $("ckMode").onclick=e=>{
+    const b=e.target.closest("[data-mode]");if(!b)return;
+    mode=b.dataset.mode;onPress("ckMode","mode",mode);draw();
+  };
+  $("ckFit").onclick=()=>chart?.timeScale().fitContent();
+  new MutationObserver(()=>{if(detail&&!$("view-token").hidden)draw();}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+  function close(){generation++;reset();detail=null;}
+  return {update,refresh,current,close};
+}

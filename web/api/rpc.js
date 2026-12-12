@@ -6,6 +6,7 @@
 // rate one person at the page needs. It is not an open RPC proxy.
 const UPSTREAM = process.env.HELIUS_RPC_URL || process.env.MAINNET_RPC_URL || process.env.RPC_URL || "https://api.mainnet-beta.solana.com";
 import { createHash, verify as verifySignature } from "node:crypto";
+import { jupiterPacket } from "../src/routeRelay.js";
 import { V2_ENABLED, V2_PROGRAM, v2AccountScan, v2PageCall, v2Frame, v2LaunchPacket, v2AtomicLaunch, v2LaunchV1, v2HookPacket, v2Simulation } from "../src/v2deployment.js";
 export { readV2ForTools };
 // The v1 index and launch curves must never interpret a v2 account as v1.
@@ -160,6 +161,19 @@ async function readV2ForTools(req, method, params) {
   throw Error("Read unavailable");
 }
 
+// This branch is separate from PAGE_PROGRAMS. A Jupiter instruction
+// cannot be mixed into an otherwise allowed AMM or staking transaction.
+async function routedSwap(params, simulation) {
+  if (!V2_ENABLED || typeof params?.[0] !== "string" || params[0].length > 1644) return false;
+  const bytes = Buffer.from(params[0],"base64");
+  if (bytes[0] !== 1 || bytes[65] !== 128 ||
+      !bytes.includes(key58("JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"))) return false;
+  return jupiterPacket(params, simulation, async keys => {
+    const result = await readUpstream(1, "getMultipleAccounts", [keys,{encoding:"base64",commitment:"confirmed"}]);
+    return result.envelope.result.value;
+  });
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).send("POST JSON-RPC here\n");
@@ -172,11 +186,12 @@ export default async function handler(req, res) {
   if (!ALLOWED.has(method)) return refuse(res, id, `${method} is not passed on here`);
   const ip = clientIp(req);
   if (tooMany(ip, method === "sendTransaction" || method === "simulateTransaction")) return res.status(429).json({ jsonrpc: "2.0", id, error: { code: -32005, message: "too many requests: wait a minute" } });
-  if (method === "simulateTransaction" && !v2Simulation(params,createHash)) {
-    return refuse(res, id, "only approved v2 launch or hook swap packets can be simulated");
+  if (method === "simulateTransaction" && !v2Simulation(params,createHash) && !await routedSwap(params,true)) {
+    return refuse(res, id, "only approved launch and swap packets can be simulated");
   }
   if (method === "sendTransaction") {
-    if (!(params[1]?.encoding === "base64" && pageTransaction(params[0]))) return refuse(res, id, "only the page's own transactions are sent from here");
+    if (!(params[1]?.encoding === "base64" && (pageTransaction(params[0]) || await routedSwap(params,false))))
+      return refuse(res, id, "only the page's own transactions are sent from here");
     params[1] = { encoding: "base64", skipPreflight: false, preflightCommitment: "confirmed", maxRetries: Math.min(5, Number(params[1].maxRetries) || 0) };
   }
   if (method === "getProgramAccounts" &&

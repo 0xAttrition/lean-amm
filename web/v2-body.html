@@ -1,7 +1,7 @@
 <section id="v2">
   <h2>Choose between v1 and v2</h2>
   <p><strong>Already own v1 LP tokens?</strong> Keep using the original pool to trade or withdraw. Its address, reserves and LP tokens stay on v1, along with existing launch curves. Opening a v2 position requires a separate deposit.</p>
-  <p>A direct v2 swap and a v1 route through several pools can return different amounts. Compare the <strong>minimum received</strong> for the same input and mint addresses. Check the route, token controls and fees before choosing.</p>
+  <p>A direct v2 swap, a two-pool route and an external quote can return different amounts. Compare the <strong>minimum received</strong> for the same input and mint addresses. Check the route, token controls and fees before choosing.</p>
   <p>A v2 pool opens with its first deposit. Each position has a unique token, called an NFT. <strong>Whoever holds the NFT controls the position.</strong> Sending it gives the recipient the right to withdraw unlocked liquidity and claim outstanding fees.</p>
   <details>
     <summary>How does a price range change my trade?</summary>
@@ -38,12 +38,12 @@
     <p>For example, 100 million tokens at a 5,000 USDC valuation start at 0.00005 USDC each. With Classic, one purchase of half the supply adds 5,000 USDC to the reserve and costs about 5,015.05 USDC at a 0.3% fee. The next token then costs about 0.0002 USDC. With Balanced, the same share costs about 3,343.36 USDC and the next price is about 0.00008889 USDC.</p>
     <p>The smooth line plots <code>((S + V) / (S + V − sold))²</code> relative to the opening price. The purchase amounts use integer math. Trading must leave some base tokens in the pool. A theoretical endpoint in the chart does not promise that every token can be bought or sold.</p>
   </details>
-  <p>The app publishes the image and description to IPFS when you approve the review, before wallet approval. They can remain public if you cancel. Check the ticker, links and image carefully because the on-chain metadata is fixed.</p>
-  <p>With a compatible wallet, <strong>one approval creates the mint and opens the pool</strong>. The app simulates a <a href="https://solana.com/upgrades/larger-transaction-sizes">Solana v1 transaction</a> that creates the mint and metadata, issues the chosen supply, revokes mint authority, deposits everything, issues the NFT and applies your chosen lock. These instructions succeed or fail together. AMM v2 is the program version.</p>
+  <p>Choose an image or drop it onto the form. After review, sign an upload message to publish the image and token details to IPFS through Pinata. The files may remain public if you cancel the transaction. If your wallet cannot sign messages, load an existing IPFS metadata file. Check the ticker, links and image before signing because the on-chain metadata is fixed.</p>
+  <p>With a compatible wallet, <strong>one transaction creates the mint and opens the pool</strong>. The app simulates a <a href="https://solana.com/upgrades/larger-transaction-sizes">Solana v1 transaction</a> that creates the mint and metadata, issues the chosen supply, revokes mint authority, deposits everything, issues the NFT and applies your chosen lock. These instructions succeed or fail together. AMM v2 is the program version.</p>
   <details>
     <summary>What if my wallet cannot sign a Solana v1 transaction?</summary>
-    <p>You can choose two approvals. The first pays for an empty mint, a fixed metadata record and token accounts. You still hold mint authority. Stopping here leaves no supply and no pool.</p>
-    <p>The second approval issues the tokens, revokes mint authority, deposits all the tokens and applies your lock choice together. With a permanent lock, the app asks you to accept a zero priority fee to fit the older transaction size limit.</p>
+    <p>You can choose two transactions. The first pays for an empty mint, a fixed metadata record and token accounts. You still hold mint authority. Stopping here leaves no supply and no pool.</p>
+    <p>The second transaction issues the tokens, revokes mint authority, deposits all the tokens and applies your lock choice together. With a permanent lock, the app asks you to accept a zero priority fee to fit the older transaction size limit.</p>
     <p>After a disconnect, check the mint and transaction status before retrying. For an empty mint, reconnect the same wallet, review the same quote mint, supply, curve, fees, trading time and lock, and use <strong>Resume with an empty mint</strong>.</p>
   </details>
 </section>

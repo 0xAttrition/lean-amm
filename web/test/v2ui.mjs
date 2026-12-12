@@ -35,6 +35,8 @@ const elf=synthetic?Buffer.alloc(V2_BUILD_SIZE,0xa5):readFileSync(path);
 const digest=createHash("sha256").update(elf).digest("hex");
 assert(synthetic || digest===V2_BUILD_SHA256,"Local AMM executable differs from the pinned build");
 const base="https://fixture.invalid";
+const metadata="https://gateway.pinata.cloud/ipfs/bafybei"+"a".repeat(52);
+const artwork="https://gateway.pinata.cloud/ipfs/bafkrei"+"b".repeat(52);
 const stake=address(40);
 const config={program:String(program),api:base+"/backend",rpc:base+"/api/rpc",
   lsol:{mint:String(LSOL),pool:String(stake)}};
@@ -44,7 +46,7 @@ function build(tmp) {
   symlinkSync(modules,join(tmp,"node_modules"),"dir");
   for (const file of ["src","build.mjs","build-v2.mjs","package.json","index.html","guide-body.html",
     "agents-body.html","v2-agents.html","v2-body.html","v2-create.html","v2-dialogs.html","v2-launch.html",
-    "guide.css","v2.css","style.css","theme.js","logo.svg","lsol.json","lsol.png","shore.svg"])
+    "guide.css","v2.css","style.css","markets.css","theme.js","logo.svg","lsol.json","lsol.png","shore.svg"])
     cpSync(join(web,file),join(tmp,file),{recursive:true});
   writeFileSync(join(tmp,"config.js"),"window.LEAN_AMM="+JSON.stringify(config));
   assert.match(before,/export const V2_ENABLED = (true|false);/);
@@ -131,14 +133,22 @@ const account=k=>get(k)?asAccount(get(k)):null;
 const row=k=>({pubkey:String(k),account:account(k)});
 const value=v=>({context:{slot:812},value:v});
 // Reuse the verified LiteSVM post-state. The packet has fresh public
-// addresses on every run. Require the same economics and metadata bytes.
+// addresses on every run. Keep the recorded economics and metadata except
+// for replacing the old example URI with this test's fixed IPFS address.
 function replay(packet) {
   const old=inspectV1(Buffer.from(wireFixture.unsigned,"base64")).instructions;
   const ix=packet.instructions, create=ix[14], at=i=>create.keys[i].pubkey;
-  assert(ix[2].data.equals(old[2].data));
+  const prior=Buffer.from("https://example.invalid/launch"), original=old[2].data;
+  const offset=original.indexOf(prior), size=Buffer.alloc(4);
+  assert(offset>4 && original.readUInt32LE(offset-4)===prior.length);
+  size.writeUInt32LE(metadata.length);
+  assert(ix[2].data.equals(Buffer.concat([original.subarray(0,offset-4),size,Buffer.from(metadata),original.subarray(offset+prior.length)])));
   assert(create.data.subarray(2).equals(old[14].data.subarray(2)));
   assert(ix[15].data.equals(old[15].data));
   const rows=wireFixture.accounts.map(a=>({owner:a.owner,data:unpack(a)}));
+  const record=rows[8].data, pos=record.indexOf(prior);
+  assert(pos>4 && record.readUInt32LE(pos-4)===200);
+  record.write(metadata,pos);
   const patch=(i,offset,k)=>rows[i].data.set(at(k).toBytes(),offset);
   rows[1].data[8]=create.data[1];
   for (const [offset,k] of [[16,3],[48,4],[80,5],[112,6],[144,2],[392,0]]) patch(1,offset,k);
@@ -213,9 +223,9 @@ async function fixture(path,method,body) {
       const req=JSON.parse(body);
       return {jsonrpc:"2.0",id:req.id,result:await rpc(req.method,req.params)};
     }
-    if (path==="/backend/metadata" && method==="POST") {
+    if (path==="/project" && method==="POST") {
       uploads++;
-      return {uri:"https://example.invalid/launch"};
+      return {uri:metadata,image:artwork};
     }
     if (method!=="GET") { writes++; throw Error("Unexpected write"); }
     if (path==="/backend/pools") return index;
@@ -245,15 +255,27 @@ async function open(browser,url,versions) {
   page.setDefaultTimeout(6000);
   page.on("pageerror",e=>errors.push(e.name));
   await page.exposeFunction("readFixture",fixture);
-  await page.addInitScript(({base,address,bytes,versions})=>{
+  await page.addInitScript(({base,address,bytes,versions,metadata,artwork})=>{
+    let project,art;
+    window.signedUploads=0;
     window.fetch=async(input,init={})=>{
       const url=new URL(input.url||input,location.href);
+      if (url.href==="https://launch.leanclient.app/project" && init.method==="POST") {
+        if (!init.headers["x-project-signature"] || init.credentials!=="omit") throw Error();
+        const {image,...fields}=JSON.parse(init.body);
+        project={...fields,image:artwork};
+        art=Uint8Array.from(atob(image.split(",")[1]),c=>c.charCodeAt(0));
+        return Response.json(await window.readFixture(url.pathname,init.method,init.body));
+      }
+      if (url.href===metadata && project) return Response.json(project);
+      if (url.href===artwork && art) return new Response(art);
       if (url.origin!==base) return new Response("{}",{status:403});
+      if(url.pathname==="/api/jupiter" && init.method==="POST" && Object.keys(JSON.parse(init.body)).sort().join() === "amount,inputMint,outputMint,slippageBps") return Response.json({}, {status:404});
       const result=await window.readFixture(url.pathname,init.method||"GET",init.body);
       return Response.json(result);
     };
     const chains=["solana:mainnet"];
-    const account={address,publicKey:Uint8Array.from(bytes),chains,features:["solana:signTransaction"]};
+    const account={address,publicKey:Uint8Array.from(bytes),chains,features:["solana:signTransaction","solana:signMessage"]};
     window.packets=[];
     const wallet={
       name:"Offline wallet",version:"1.0.0",chains,accounts:[account],
@@ -262,6 +284,11 @@ async function open(browser,url,versions) {
         "standard:connect":{version:"1.0.0",connect:async()=>({accounts:[account]})},
         "standard:disconnect":{version:"1.0.0",disconnect:async()=>{}},
         "standard:events":{version:"1.0.0",on:(_,fn)=>{window.changed=fn;return ()=>{};}},
+        "solana:signMessage":{version:"1.0.0",signMessage:async ({message})=>{
+          if (!new TextDecoder().decode(message).startsWith("Publish this token image")) throw Error();
+          window.signedUploads++;
+          return [{signedMessage:message,signature:new Uint8Array(64)}];
+        }},
         "solana:signTransaction":{version:"1.0.0",supportedTransactionVersions:versions,
           signTransaction:async({transaction})=>{
             window.packets.push(Array.from(transaction));
@@ -270,7 +297,7 @@ async function open(browser,url,versions) {
       },
     };
     addEventListener("wallet-standard:app-ready",e=>e.detail.register(wallet));
-  },{base,address:String(wallet),bytes:[...wallet.toBytes()],versions});
+  },{base,metadata,artwork,address:String(wallet),bytes:[...wallet.toBytes()],versions});
   await page.goto(url+"#pools");
   await show("#poolList [data-manage]");
   if (!wrongChain) await show("#poolList [data-vpool]");
@@ -310,10 +337,21 @@ async function launchForm(atomic) {
   await view("launch");
   await click("newToken");
   await show("#lInputs");
-  await loc("#lImage").setInputFiles({name:"local.png",mimeType:"image/png",buffer:readFileSync(join(web,"lsol.png"))});
+  await loc("#lImage").setInputFiles({name:"bad.png",mimeType:"image/png",buffer:Buffer.from("invalid")});
+  await show("#lArtNotice:has-text('open this image')");
+  assert(await loc("#lGo").isDisabled());
+  const buffer=readFileSync(join(web,"lsol.png"));
+  if (atomic) {
+    await loc("#lDrop").evaluate((el,raw)=>{
+      const dataTransfer=new DataTransfer();
+      dataTransfer.items.add(new File([Uint8Array.from(atob(raw),c=>c.charCodeAt(0))],"local.png",{type:"image/png"}));
+      el.dispatchEvent(new DragEvent("drop",{dataTransfer,bubbles:true,cancelable:true}));
+    },buffer.toString("base64"));
+  } else await loc("#lImage").setInputFiles({name:"local.png",mimeType:"image/png",buffer});
   await fill("lName","Local launch"); await fill("lSymbol","TEST");
   await fill("lDesc","A local browser fixture.");
   await show("img#lPreview");
+  assert.equal(await page.evaluate(()=>window.signedUploads),0);
   assert.equal(await loc("#lLegacyChoice").isVisible(),!atomic);
   assert(await loc("#lLock").isChecked());
   if (!atomic) {
@@ -408,6 +446,8 @@ try {
   assert.equal(signed.instructions[5].data.readBigUInt64LE(1),SUPPLY);
   assert(!signed.signatures[0].some(Boolean)&&signed.signatures.slice(1).every(s=>s.some(Boolean)));
   assert.equal(simulations,2);
+  assert.equal(uploads,1,"retry should recheck the existing files");
+  assert.equal(await page.evaluate(()=>window.signedUploads),1);
   await show("#lInputs");
   assert(!await loc("#lPending").isVisible());
   assert(!await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith("amm.v2.unfinished."))));
@@ -493,9 +533,23 @@ try {
   assert(!legacy.instructions.some(ix=>ix.programId.equals(v2)||
     (ix.programId.equals(amm.TOKEN)&&[6,7].includes(ix.data[0]))));
   assert.equal(simulations,svm?3:2);
-  assert.equal(uploads,svm?4:3);
+  assert.equal(uploads,2);
   await show("#lInputs");
   assert(!await loc("#lPending").isVisible());
+
+  stage="preview a hosted IPFS file without publishing";
+  await click("lRemove");
+  assert(await loc("#lGo").isDisabled());
+  await loc("#lHosted summary").click();
+  await fill("lUri",metadata);
+  await click("lCheckUri");
+  await show("img#lPreview");
+  assert(await loc("#lName").evaluate(e=>e.readOnly));
+  await review("lGo");
+  assert((await text("vReview")).includes(metadata));
+  await page.keyboard.press("Escape");
+  assert.equal(uploads,2);
+  assert.equal(await page.evaluate(()=>window.signedUploads),1);
 
   // Mimic a different, previously confirmed first step. A wrong mint
   // or an already-issued supply must never reach the wallet.
@@ -533,7 +587,7 @@ try {
   assert.equal(legacyPool.data.readBigUInt64LE(72),0n);
   assert(instructions[1].programId.equals(amm.TOKEN)&&instructions[1].data.equals(Buffer.from([6,0,0])));
   assert(await loc("#lPending").isVisible());
-  assert.equal(uploads,svm?4:3);
+  assert.equal(uploads,2);
 
   stage="wrong cluster";
   wrongChain=true;
