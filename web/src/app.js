@@ -1295,7 +1295,7 @@ $("setSave").onclick = () => {
 const root = document.documentElement;
 $("theme").onclick = () => { root.dataset.theme = root.dataset.theme === "night" ? "blue" : "night"; store.set("theme", root.dataset.theme); };
 addEventListener("scroll", () => $("nav").classList.toggle("scrolled", scrollY > 8), { passive: true });
-const src = cfg.source || "https://github.com/MidTermDev/lean-amm";
+const src = cfg.source || "https://github.com/Lean-Client/lean-amm";
 $("trustSource").href = $("footSource").href = src;
 $("trustVerify").href = solscan("account", program.toBase58()) + "#programVerification";
 $("footProgram").href = solscan("account", program.toBase58());

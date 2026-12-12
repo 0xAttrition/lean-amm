@@ -27,11 +27,11 @@ The app: **[amm.leanclient.app](https://amm.leanclient.app)**.
 
 | Part | What it is | Code | Open it |
 |---|---|---|---|
-| **The validator** | A Solana validator client written in Lean 4. A public node runs it on mainnet | [lean-Solana-client](https://github.com/MidTermDev/lean-Solana-client) | [the public node](https://leanclient.app/#node) |
-| **The compiler** (`leanc`) | Our own compiler, from a subset of Lean 4 to a Linux program. It builds the validator | [lean-Solana-client, `leanc/`](https://github.com/MidTermDev/lean-Solana-client/tree/main/leanc) | [docs](https://leanclient.app/docs#compiler) |
-| **Lean Solana Kit** | For writing Solana programs in Lean: building blocks that come with theorems, and the `lsk` command | [lean-solana-kit](https://github.com/MidTermDev/lean-solana-kit) | [docs](https://leanclient.app/docs#kit) |
-| **Lean AMM** | A token exchange and launchpad on Solana mainnet. Its on-chain program is written in Lean | [lean-amm](https://github.com/MidTermDev/lean-amm) | [amm.leanclient.app](https://amm.leanclient.app) |
-| **Lean Verify** | Verified builds for Solana programs written in Lean | [lean-Solana-client, `verify/`](https://github.com/MidTermDev/lean-Solana-client/tree/main/verify) | [leanclient.app/verify](https://leanclient.app/verify) |
+| **The validator** | A Solana validator client written in Lean 4. A public node runs it on mainnet | [lean-Solana-client](https://github.com/Lean-Client/lean-Solana-client) | [the public node](https://leanclient.app/#node) |
+| **The compiler** (`leanc`) | Our own compiler, from a subset of Lean 4 to a Linux program. It builds the validator | [lean-Solana-client, `leanc/`](https://github.com/Lean-Client/lean-Solana-client/tree/main/leanc) | [docs](https://leanclient.app/docs#compiler) |
+| **Lean Solana Kit** | For writing Solana programs in Lean: building blocks that come with theorems, and the `lsk` command | [lean-solana-kit](https://github.com/Lean-Client/lean-solana-kit) | [docs](https://leanclient.app/docs#kit) |
+| **Lean AMM** | A token exchange and launchpad on Solana mainnet. Its on-chain program is written in Lean | [lean-amm](https://github.com/Lean-Client/lean-amm) | [amm.leanclient.app](https://amm.leanclient.app) |
+| **Lean Verify** | Verified builds for Solana programs written in Lean | [lean-Solana-client, `verify/`](https://github.com/Lean-Client/lean-Solana-client/tree/main/verify) | [leanclient.app/verify](https://leanclient.app/verify) |
 
 **You are here:** Lean AMM. The app: [amm.leanclient.app](https://amm.leanclient.app).
 
@@ -98,7 +98,7 @@ words, listed as `_native.bv_decide.ax_*`).
 `amm_refines_cpi`; [`AmmProofs/Deployed.lean`](AmmProofs/Deployed.lean), `bytecode_succeeds`). Take the
 instruction words of `build/lean_amm.so` (SHA-256 `c4f6e7e8…cfb48a`, the build mainnet's
 `AMXwyCL9aEBrbEWdMEi1ro89VCwPhNrQPdeRkGCf9n8E` ran on 2026-12-05; `make onchain` checks a deployment) and run them under
-[Lean Solana Kit](https://github.com/MidTermDev/lean-solana-kit)'s Lean semantics of sBPF v3, on an input of one of
+[Lean Solana Kit](https://github.com/Lean-Client/lean-solana-kit)'s Lean semantics of sBPF v3, on an input of one of
 the shapes the theorem lists (`AmmIx`). Every run that finishes returns the same exit code and leaves the same
 account bytes as the Lean source, `LeanAmm.entrypoint`; a run that exits with 0 is a successful run of the source.
 This holds provided the runtime's handling of calls to other programs has three properties:
@@ -132,7 +132,7 @@ Not covered by these theorems:
 runtime that hands memory back to meet. Every successful instruction calls the token or System program, so for runs
 with a call the bytecode theorem said nothing. Kit v0.2.0 restates the assumption, and these proofs check against it
 with no proof changed; the program is unchanged. The kit's
-[CHANGELOG](https://github.com/MidTermDev/lean-solana-kit/blob/main/CHANGELOG.md) has the details.
+[CHANGELOG](https://github.com/Lean-Client/lean-solana-kit/blob/main/CHANGELOG.md) has the details.
 
 **Not proven, and tested instead:** what each whole instruction does with accounts (which accounts it accepts,
 what it moves between them) and the token programs themselves (SPL Token and Token-2022 are trusted). The tests
@@ -192,7 +192,7 @@ name for the program and an image in which that command is `make`, with Lean's o
 (`verify/Dockerfile`, published by `.github/workflows/verify-image.yml`):
 
 ```sh
-solana-verify verify-from-repo --program-id <PROGRAM> https://github.com/MidTermDev/lean-amm \
+solana-verify verify-from-repo --program-id <PROGRAM> https://github.com/Lean-Client/lean-amm \
   --library-name lean_amm --workspace-path verify \
   --base-image ghcr.io/midtermdev/lean-amm-verify@sha256:9f5e73defc1187e2011d9f3e7b3509da2db9f3b9bd38f30c199391896c1d6d19
 ```
@@ -275,9 +275,9 @@ await amm.send(connection, payer.publicKey, amm.depositTx(program, built.pool, p
 
 The proven blocks this repository's proofs use (account checks, checked arithmetic, lamport moves, PDAs, token and
 system calls, each with a theorem), the sBPF semantics and the automatic prover are their own package,
-[Lean Solana Kit](https://github.com/MidTermDev/lean-solana-kit). Its `lsk` command creates, builds and tests a
+[Lean Solana Kit](https://github.com/Lean-Client/lean-solana-kit). Its `lsk` command creates, builds and tests a
 program, tries to prove its compiled bytes against the source, and prints the deploy and verify commands; see its
-[getting-started guide](https://github.com/MidTermDev/lean-solana-kit/blob/main/docs/getting-started.md).
+[getting-started guide](https://github.com/Lean-Client/lean-solana-kit/blob/main/docs/getting-started.md).
 
 ## Credits
 
