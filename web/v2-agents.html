@@ -1,6 +1,6 @@
 <section id="v2-tools">
-  <h2>Use the v2 tools</h2>
-  <p>The same MCP connection serves both programs. Choose the five tools below for v2. Names without a version still use v1. Check <code>about.v2</code> for the v2 program address and expected build hash.</p>
+  <h2>V2 tools</h2>
+  <p>The same connection serves both AMM programs. Check <code>about.v2</code> for the v2 program address and expected build hash. Start with a list of up to three v2 pools.</p>
   <pre><code>curl -fsS https://amm.leanclient.app/mcp \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
@@ -8,7 +8,37 @@
     "jsonrpc": "2.0", "id": 1, "method": "tools/call",
     "params": {"name": "list_v2_pools", "arguments": {"limit": 3}}
   }'</code></pre>
-  <div class="table-scroll">
+  <h3>Discover markets</h3>
+  <p><code>list_new_pairs</code> returns recent finalized v2 pool openings, newest first. Set <code>limit</code> from 1 to 19. Check the history window and gaps. Pools without a known opening time are omitted. If history is unavailable, use <code>list_v2_pools</code>.</p>
+  <p>Use <code>get_token</code> with a <code>mint</code> address to inspect supply, decimals, controls and transfer fees. Compare the mint with the one you intended to trade.</p>
+  <h3 id="routes">Compare routes</h3>
+  <p>Call <code>quote_route</code> with <code>input_mint</code>, <code>output_mint</code>, <code>amount_in</code> in base units and <code>slippage_bps</code> from 1 to 5,000. To narrow the search, set <code>venue</code> to <code>lean</code> or <code>jupiter</code>. For example, ask your agent to compare quotes for 0.01 wrapped SOL.</p>
+  <pre><code>Use lean-amm to call quote_route with the following arguments.
+{
+  "input_mint": "So11111111111111111111111111111111111111112",
+  "output_mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "amount_in": "10000000",
+  "slippage_bps": 50
+}
+Show net output and minimum received for each route in USDC.
+Report missing sources and skipped pools. Do not build or sign.</code></pre>
+  <p>Compare each route’s <code>amount_out</code> and <code>minimum_out</code>. Ranking excludes network fees. Check <code>omitted_pools</code>, <code>skipped</code> and <code>jupiter</code> for coverage. Jupiter quotes are indicative. They never include build instructions.</p>
+  <p>To build a reviewed direct or two-pool Lean v2 route, copy the selected route’s non-null <code>build_args</code> unchanged and add <code>wallet</code> for <code>build_route</code>. Use existing classic SPL token accounts, including wrapped SOL where needed. Check any intermediate balance left over. Keep the returned instructions in order in one transaction.</p>
+  <h3>Preview a pool or manage a position</h3>
+  <p>Use <code>preview_v2_pool</code> for a flat fee preview. Send <code>mint_a</code>, <code>mint_b</code>, both deposits as <code>send_a</code> and <code>send_b</code>, and <code>opening_fee_ppb</code>. Review any virtual reserves, activation time and fee settings. To open the pool, use the <a href="/#create">pool page</a> with your wallet.</p>
+  <details>
+    <summary>Quote a deposit, withdrawal or fee claim</summary>
+    <p>Send <code>pool</code> and the position account address as <code>position</code> to <code>get_v2_position</code>. Check the NFT mint, unlocked liquidity and accrued fees. An account read alone does not prove ownership.</p>
+    <p>Call <code>quote_v2_liquidity</code> with the same addresses. Set <code>action</code> and supply the corresponding fields.</p>
+    <ul>
+      <li><code>add</code> takes <code>send_a</code>, <code>send_b</code> and <code>slippage_bps</code>. Check the maximum debits and minimum liquidity.</li>
+      <li><code>remove</code> takes unlocked <code>liquidity</code> and <code>slippage_bps</code>. The program enforces gross minima before transfer fees.</li>
+      <li><code>claim</code> takes no additional fields. Claims have no minimum amount.</li>
+    </ul>
+    <p>For an eligible quote, pass the returned <code>build_args</code> unchanged with your public <code>wallet</code> and the token account holding the position NFT as <code>nft_account</code> to <code>build_v2_liquidity</code>. Verify the unsigned instruction and simulate independently before signing.</p>
+  </details>
+  <h3>Inspect a pool, swap or launch curve</h3>
+  <div class="table-scroll" role="region" aria-label="Direct v2 pool and launch tools" tabindex="0">
     <table>
       <thead><tr><th>Tool</th><th>What to send</th><th>What to check</th></tr></thead>
       <tbody>

@@ -67,24 +67,72 @@ addEventListener("hashchange", () => {
   if (target?.hidden && input.value) { input.value = ""; search(); target.scrollIntoView(); }
   markSection();
 });
-function enableCopy(button, content, label) {
+// On the agent page, preserve standalone links to all three servers. The
+// HTML without scripting is a single, readable sequence of instructions.
+const serverNav = document.querySelector(".agent-servers");
+if (serverNav) {
+  const tabs = [...serverNav.querySelectorAll("a")];
+  const panel = tab => $(tab.hash.slice(1));
+  function select(tab) {
+    for (const item of tabs) {
+      item.setAttribute("aria-selected", String(item === tab));
+      item.tabIndex = item === tab ? 0 : -1;
+      panel(item).hidden = item !== tab;
+    }
+  }
+  function fromHash() {
+    const chosen = tabs.find(tab => tab.hash === location.hash);
+    if (!chosen && location.hash && serverNav.querySelector("[aria-selected=true]")) return;
+    select(chosen || tabs[0]);
+    if (chosen) serverNav.scrollIntoView({ block: "nearest" });
+  }
+  serverNav.setAttribute("role", "tablist");
+  tabs.forEach((tab, i) => {
+    const pane = panel(tab);
+    pane.setAttribute("role", "tabpanel");
+    pane.setAttribute("aria-labelledby", tab.id);
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", pane.id);
+    tab.addEventListener("click", e => {
+      if (e.ctrlKey || e.shiftKey || e.metaKey || e.altKey || e.button) return;
+      e.preventDefault();
+      select(tab);
+      if (location.hash !== tab.hash) history.pushState(null, "", tab.hash);
+    });
+    tab.addEventListener("keydown", e => {
+      const target = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1, " ": i }[e.key];
+      if (target === undefined) return;
+      e.preventDefault();
+      const next = tabs[(target + tabs.length) % tabs.length];
+      next.focus(); next.click();
+    });
+  });
+  fromHash();
+  addEventListener("hashchange", fromHash);
+}
+function enableCopy(button, source, label) {
   let timer;
+  const text = label.textContent;
+  label.setAttribute("aria-live", "polite");
   button.onclick = async () => {
     clearTimeout(timer);
     try {
-      await navigator.clipboard.writeText(content());
+      await navigator.clipboard.writeText(source.textContent);
       label.textContent = "Copied";
     } catch {
       const range = document.createRange();
-      range.selectNodeContents(button.id === "copyServer" ? button.firstElementChild : button.previousElementSibling);
+      range.selectNodeContents(source);
       getSelection().removeAllRanges();
       getSelection().addRange(range);
       label.textContent = "Selected";
     }
-    timer = setTimeout(() => label.textContent = "Copy", 2100);
+    timer = setTimeout(() => label.textContent = text, 2100);
   };
 }
-if ($("copyServer")) enableCopy($("copyServer"), () => $("copyServer").dataset.copy, $("copyServer").querySelector("b"));
+for (const button of document.querySelectorAll("[data-copy-from]")) {
+  enableCopy(button, $(button.dataset.copyFrom), button.querySelector("b"));
+  button.hidden = false;
+}
 for (const block of document.querySelectorAll("pre")) {
   const frame = document.createElement("div"), btn = document.createElement("button");
   frame.className = "codeframe";
@@ -92,7 +140,7 @@ for (const block of document.querySelectorAll("pre")) {
   block.replaceWith(frame);
   btn.type = "button"; btn.textContent = "Copy";
   frame.append(block, btn);
-  enableCopy(btn, () => block.textContent, btn);
+  enableCopy(btn, block, btn);
 }
 
 // Six decimals, the same integer divisions as a direct v1 swap.

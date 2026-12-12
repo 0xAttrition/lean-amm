@@ -2,10 +2,8 @@
 .guide-head::before {position:absolute;content:"";inset:0;z-index:-1;background:linear-gradient(90deg,#1735f0 0%,#1735f0 39%,#1735f000 76%),url(shore.svg) 100% 42%/max(710px,77%) auto no-repeat}
 .guide-head h1 {font-size:clamp(36px,4vw,52px);letter-spacing:-.04em}
 .guide-head p {max-width:min(56%,54ch);font-size:18px;font-weight:500}
-#copyServer {max-width:100%;display:flex;align-items:center;gap:12px;background:white;color:#10254f;border-radius:10px;padding:6px 6px 6px 14px;text-align:left;margin-top:4px}
-#copyServer span {font:500 14px/1.4 var(--mono)}
-#copyServer b,.codeframe button {background:#e9efff;color:#173bd9;border-radius:7px;padding:7px 12px;font-size:14px}
-#copyServer:hover b,.codeframe button:hover {background:#cfdcff}
+.codeframe button {background:#e9efff;color:#173bd9;border-radius:7px;padding:7px 12px;font-size:14px}
+.codeframe button:hover {background:#cfdcff}
 .guide {display:grid;grid-template-columns:250px minmax(0,760px);gap:clamp(36px,6vw,100px);align-items:start;justify-content:start}
 aside {position:sticky;top:calc(var(--nav) + 18px);display:grid;align-content:start;gap:12px;max-height:calc(100dvh - var(--nav) - 40px);padding:4px;margin:-4px;overflow:auto;overscroll-behavior:contain}
 #contents summary {padding:7px 10px;color:var(--ink);font-size:14px}
@@ -86,9 +84,6 @@ pre code {font:inherit}
  .guide-head::before {background:linear-gradient(90deg,#1735f0,#1735f0eb 45%,#1735f060 105%),url(shore.svg) right 32%/510px auto no-repeat}
  .guide-head p {max-width:92%}
  .guide-head h1 {font-size:32px}
- #copyServer {padding-left:8px;gap:6px;justify-content:space-between;width:100%}
- #copyServer span {font-size:12px}
- #copyServer b {font-size:13px;padding:6px 8px}
  article details[open] {padding:0 14px 14px}
  article summary {padding:14px}
  article details[open] summary {margin:0 -14px -4px}

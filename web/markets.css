@@ -194,7 +194,6 @@
 @media(max-width:374px){
   .nav .tabs a{font-size:12px}
   .nav .tabs{gap:5px}
-  .nav .tabs [data-view=agents]{display:none}
 }
 
 /* The apex site has a market overview around the same swap component. */
@@ -235,7 +234,7 @@
 .lc-arrow{justify-self:end;display:grid;place-items:center;border-radius:50%;color:var(--ink-3);width:29px;height:29px;font:500 18px/1 system-ui}
 .lc-entry:hover .lc-arrow{color:var(--accent);background:var(--tint)}
 .lc-caption{font-size:13px;color:var(--ink-3);margin:12px 0 0}
-.lc-features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.lc-features{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .lc-features>a{display:grid;align-content:start;gap:9px;padding:24px;border:1px solid var(--paper-3);border-radius:16px;box-shadow:var(--shade);background:var(--paper);color:var(--ink);font-weight:450}
 .lc-features svg{margin-bottom:14px}
 .lc-features h3{font-size:22px;display:flex;justify-content:space-between;align-items:center}
@@ -248,6 +247,7 @@
   .lc-links a{font-size:14px;padding:10px 13px;gap:9px}
   .lc-columns{grid-template-columns:minmax(178px,1.5fr) .85fr 1fr 1fr 1fr 1fr;gap:12px;font-size:14px}
   .lc-columns span:nth-child(7){display:none}
+  .lc-features{grid-template-columns:repeat(2,minmax(0,1fr))}
   .lc-features>a{padding:18px}
 }
 @media(max-width:910px){
@@ -424,12 +424,18 @@ footer.lc-foot .wrap{display:grid;grid-template-columns:1.65fr 1fr 1fr 1fr;align
   .lc-sale>span:last-child{display:none}
 }
 @media(max-width:455px){
-  .nav .tabs [data-view=agents]{display:none}
-}
-@media(max-width:374px){
-  .nav .tabs{gap:6px}
   .nav .tabs [data-view=pairs] span:first-child{display:none}
   .nav .tabs [data-view=pairs] span:last-child{text-transform:capitalize}
+}
+@media(max-width:390px){
+  .nav .tabs a{font-size:12px}
+}
+@media(max-width:374px){
+  .nav .tabs{gap:5px}
   .lc-sale{padding:14px}
   .lc-sale small{font-size:12px}
+}
+@media(max-width:354px){
+  .nav .tabs{gap:3px}
+  .nav .tabs a{letter-spacing:-.035em}
 }

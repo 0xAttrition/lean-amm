@@ -10,6 +10,7 @@ import { CURVE_PRESETS, launchCurve, targetCurve } from "./v2curve.js";
 import { DECIMALS, launchTerms } from "./v2launch.js";
 import { V2_ENABLED, V2_PROGRAM, V2_BUILD_SHA256, v2AccountScan } from "./v2deployment.js";
 import { readDeployment } from "./v2verify.js";
+import { actionTools, actionNames } from "./mcpActions.js";
 
 const address = key => key?.toBase58() ?? null;
 const program = new PublicKey(V2_PROGRAM);
@@ -21,9 +22,9 @@ const classicOnly = "The v2 builder requires two classic SPL mints and existing,
 
 export const v2About = {
   ...version, expected_sha256: V2_BUILD_SHA256,
-  tools: ["list_v2_pools", "get_v2_pool", "quote_v2_swap", "build_v2_swap", "preview_v2_launch"],
+  tools: ["list_v2_pools", "get_v2_pool", "quote_v2_swap", "build_v2_swap", "preview_v2_launch", ...actionNames],
   units: "Token amounts are decimal base-unit strings. Pool rates are parts per billion. Transfer fees and slippage use basis points.",
-  scope: "Every v2 operation checks the mainnet genesis and finalized program bytes. Hooks are inspection-only. The builder accepts existing classic SPL accounts only. Launch previews model independent opening buys with a classic SPL quote mint.",
+  scope: "Every v2 operation checks mainnet genesis and finalized program bytes. Hooks are inspection-only. Builders require existing classic SPL accounts. Jupiter prices are indicative and external routes require fresh wallet review on the site. Launch and pool creation are previews.",
   review: "Compare program_sha256, pool, mints and review_sha256. Preserve minimum_out and pass the quote slot as quote_slot. Recheck after any change.",
 };
 
@@ -78,7 +79,7 @@ function detail(p) {
 
 // The v2 connection is deliberately narrow. It implements only the reads needed by
 // readDeployment, readLaunchQuote and fetchPool(s), never a general-purpose web3 Connection.
-export function v2Tools(rpc, { need, bytes, pk, read, keyArg, unitsArg, tool }) {
+export function v2Tools(rpc, { need, bytes, pk, read, keyArg, unitsArg, tool, sources }) {
   if (!V2_ENABLED) return [];
   function decode(raw) {
     if (raw === null) return null;
@@ -112,13 +113,13 @@ export function v2Tools(rpc, { need, bytes, pk, read, keyArg, unitsArg, tool }) 
     }
   }
 
-  async function snapshot(args, { listing = false, wallet = null } = {}) {
+  async function snapshot(args, { listing = false, wallet = null, select, extra = [], pin:checked } = {}) {
     const { mint, other_mint: other, after, limit = 10 } = args;
     need(!other || (mint && other !== mint), "Use two different mints to filter a pair.");
-    const pin = await verified();
+    const pin = checked || await verified();
     let floor = Math.max(pin.verified_slot, args.quote_slot ?? 0);
     let selected = 0, next = null, skipped = 0, slot = null, clock = null;
-    const associated = [];
+    const associated = [], extras = [];
     const connection = {
       async getProgramAccounts(id, scan) {
         const params = [address(id), { ...scan, encoding: "base64" }];
@@ -135,11 +136,17 @@ export function v2Tools(rpc, { need, bytes, pk, read, keyArg, unitsArg, tool }) 
             seen.add(row.pubkey);
             if (after && row.pubkey <= after) continue;
             if ([mint, other].some(m => m && m !== address(p.a.mint) && m !== address(p.b.mint))) continue;
-            matches.push({ pubkey: key, account });
+            matches.push({ pubkey: key, account, mintA:address(p.a.mint), mintB:address(p.b.mint) });
           } catch { skipped++; }
         }
         need(!rows.length || seen.size > 0, invalid);
         matches.sort((x, y) => address(x.pubkey) < address(y.pubkey) ? -1 : 1);
+        if (select) {
+          const chosen = select(matches);
+          need(chosen.length <= 19, invalid);
+          selected = chosen.length;
+          return chosen;
+        }
         selected = Math.min(limit, matches.length);
         if (matches.length > limit) next = address(matches[limit - 1].pubkey);
         return matches.slice(0, selected);
@@ -164,13 +171,16 @@ export function v2Tools(rpc, { need, bytes, pk, read, keyArg, unitsArg, tool }) 
           associated.push(ataOf(wallet, keys[1], TOKEN), ataOf(wallet, keys[2], TOKEN));
           need(distinct([...keys, wallet, ...associated, program, TOKEN, TOKEN_2022]), invalid);
         }
-        const batch = await read(rpc, "getMultipleAccounts", [...keys, ...associated].map(address), { minContextSlot: floor });
+        const all = [...keys, ...associated, ...extra];
+        need(all.length <= 96, invalid);
+        const batch = await read(rpc, "getMultipleAccounts", all.map(address), { minContextSlot: floor });
         const result = batch.value.map(decode);
         slot = batch.slot;
         clock = snapshotClock(result[clockIndex], slot);
         if (wallet) for (let i = 0; i < 2; i++) {
           associated[i] = { key: associated[i], account: result[keys.length + i] };
         }
+        extras.push(...result.slice(keys.length + associated.length));
         return result.slice(0, keys.length);
       },
       async getMinimumBalanceForRentExemption(size, commitment) {
@@ -181,11 +191,12 @@ export function v2Tools(rpc, { need, bytes, pk, read, keyArg, unitsArg, tool }) 
     if (listing) {
       const pools = await fetchPools(connection, program);
       need(!selected || pools.length > 0, invalid);
+      if (select) return { pin, pools, slot, clock, extras, skipped:skipped + selected - pools.length };
       return { ...pin, slot, clock, pools: pools.map(summary), count: pools.length,
         skipped: skipped + selected - pools.length, next_after: next };
     }
     const pool = await fetchPool(connection, program, pk(args.pool));
-    return { pool, associated, info: { ...pin, slot, clock, ...detail(pool) } };
+    return { pool, associated, extras, info: { ...pin, slot, clock, ...detail(pool) } };
   }
 
   async function previewLaunch(args) {
@@ -348,5 +359,7 @@ export function v2Tools(rpc, { need, bytes, pk, read, keyArg, unitsArg, tool }) 
         steps: { type: "integer", minimum: 1, maximum: 65535, description: "Linear decay only. Must divide the fee decrease evenly." },
         interval_seconds: unitsArg("Linear decay only. Positive seconds per step.") },
       previewLaunch, ["quote_mint", "supply", "starting_fdv", "opening_fee_ppb", "curve"]),
+    ...actionTools({ need, pk, keyArg, unitsArg, tool, sources, snapshot, verified, snapshotClock, walletBalance,
+      summary, detail, token, read, rpc, decode }),
   ];
 }

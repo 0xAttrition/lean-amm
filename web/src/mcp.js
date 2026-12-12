@@ -227,7 +227,7 @@ function validate(schema, args) {
     } else if (rule.enum) {
       need(rule.enum.includes(v), k + " must be one of " + rule.enum.join(", ") + ".");
     } else if (k === "review_sha256") {
-      need(typeof v === "string" && /^[0-9a-f]{64}$/.test(v), "Expected the lowercase review_sha256 from quote_v2_swap.");
+      need(typeof v === "string" && /^[0-9a-f]{64}$/.test(v), "Expected the lowercase review_sha256 from the matching quote.");
     } else {
       need(Number.isInteger(v) && v >= rule.minimum && v <= rule.maximum,
         k + " must be an integer from " + rule.minimum + " to " + rule.maximum + ".");
@@ -235,13 +235,18 @@ function validate(schema, args) {
   }
 }
 
-export function ammTools(rpc, v2Rpc = rpc) {
+export function ammTools(rpc, v2Rpc = rpc, sources = {}) {
   const entries = [
     tool("about", "Program, token units, data sources, scope and wallet review.", {}, () => ({
-      ...network, site: "https://amm.leanclient.app/", docs: "https://amm.leanclient.app/agents", wrapped_sol_mint: address(amm.WSOL),
+      ...network, main_mcp: "https://leanclient.app/mcp", site: "https://amm.leanclient.app/", docs: "https://amm.leanclient.app/agents", wrapped_sol_mint: address(amm.WSOL),
       units: "Amounts are decimal strings of token base units. Fees and slippage are in basis points. 100 bps equals 1%.",
       source: "Confirmed account reads through the Lean AMM relay. Each quote reports the slot it used.",
-      scope: V2_ENABLED ? "Unversioned tools are v1 only. Use the separate v2 tools for v2 pools. One pool per swap. No routing, staking or native SOL wrapping."
+      projects: [
+        { name:"lean-amm", url:"https://amm.leanclient.app/mcp", scope:"Pools, market reads, quotes and unsigned instructions." },
+        { name:"lean-launch", url:"https://launch.leanclient.app/mcp", scope:"Fair presale discovery, planning and participation." },
+        { name:"lean-proofs", url:"https://proofs.leanclient.app/mcp", scope:"Proof statements, bounties and verification." },
+      ],
+      scope: V2_ENABLED ? "list_pools, get_pool, quote_swap and build_swap are v1 only. Use quote_route for v2 paths and Jupiter price comparison. All AMM instruction builders require funded token accounts, including WSOL."
         : "One v1 pool per swap, including launch curves. No v2, multihop routing, staking or native SOL wrapping. The builder excludes token accounts with required memos or CPI guards.",
       ...(V2_ENABLED ? { v2: v2About } : {}),
       limits: "These reads check accounts against a pinned program address. Program upgrades, mint controls and reserves can change after a read.",
@@ -261,7 +266,7 @@ export function ammTools(rpc, v2Rpc = rpc) {
       { ...amountArgs, wallet: keyArg("Public address of the wallet signer."),
         minimum_out: unitsArg("Positive minimum in output base units approved from the quote. Never loosen it on retry.") },
       (a) => swap(rpc, a, true)),
-    ...(V2_ENABLED ? v2Tools(v2Rpc, { need, bytes, pk, read, keyArg, unitsArg, tool }) : []),
+    ...(V2_ENABLED ? v2Tools(v2Rpc, { need, bytes, pk, read, keyArg, unitsArg, tool, sources }) : []),
   ];
   return {
     list: () => entries.map(({ run, ...schema }) => schema),
@@ -293,8 +298,8 @@ export async function handleMcp(tools, message) {
   switch (method) {
     case "initialize":
       return answer({ protocolVersion: protocols.includes(params?.protocolVersion) ? params.protocolVersion : protocols[0],
-        capabilities: { tools: {} }, serverInfo: { name: "lean-amm", version: "1.0.0" },
-        instructions: V2_ENABLED ? "Start with about. Use matching discovery, inspection, quote and build tools for one version. Review mint controls and simulate locally. No credentials, signing or submission."
+        capabilities: { tools: {} }, serverInfo: { name: "lean-mcp", title: "Lean MCP", version: "1.1.0" },
+        instructions: V2_ENABLED ? "Start with about for project endpoints. Inspect mints, reserves and controls. Compare quotes with quote_route. Use matching build_args from a reviewed quote, simulate locally and request wallet approval. No credentials, signing or submission."
           : "Start with about. Select a v1 pool by its mints. Read get_pool and quote_swap before build_swap. No credentials, signing or submission. Review and simulate locally." });
     case "ping": return answer({});
     case "tools/list": return answer({ tools: tools.list() });

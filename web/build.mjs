@@ -1,5 +1,6 @@
 import { V2_ENABLED } from "./src/v2deployment.js";
 import { mainPage,guidePage } from "./build-v2.mjs";
+import { agentHub } from "./src/agentHub.js";
 import { build } from "esbuild";
 import { readFile, writeFile, mkdir, copyFile, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -23,7 +24,7 @@ const header = index.slice(0, index.indexOf('  <!-- ==='))
 const footer = index.slice(index.indexOf("<footer "), index.indexOf("<!-- dialogs -->"));
 const guideHero = {
   docs: ["AMM guide", "Learn how swaps, liquidity and staking work. Try a trade with example numbers, then check the details before signing."],
-  agents: ["Build with Lean AMM", "Find pools, quote trades and build unsigned swaps using the Model Context Protocol."]
+  agents: ["Lean MCP", "Connect an agent to search Solana program proofs, compare markets, check presales, find bounties and follow the Lean validator."]
 };
 async function guide(page) {
   const [title, desc] = guideHero[page];
@@ -33,18 +34,20 @@ async function guide(page) {
   if (!sections.length || sections.length !== body.split("<section ").length - 1 ||
       new Set(sections.map(x => x[1])).size !== sections.length) throw Error("Check guide section IDs");
   const navigation = sections.map(([,id,name]) => `<a href="#${id}">${name}</a>`).join("\n");
-  const masthead = header.replace(/<title>.*?<\/title>/, `<title>${title} · Lean AMM</title>`)
+  const pageTitle = page === "agents" ? "Lean MCP · Agents" : `${title} · Lean AMM`;
+  const masthead = header.replace(/<title>.*?<\/title>/, `<title>${pageTitle}</title>`)
     .replace(/<meta name="description".*>/, `<meta name="description" content="${desc}">`)
-    .replace(/<meta property="og:title".*>/, `<meta property="og:title" content="${title} · Lean AMM">`)
+    .replace(/<meta property="og:title".*>/, `<meta property="og:title" content="${pageTitle}">`)
     .replace(/<meta property="og:description".*>/, `<meta property="og:description" content="${desc}">`)
     .replace(`data-view="${page}"`, `aria-current="page" data-view="${page}"`);
-  return masthead + `
+  const intro = page === "agents" ? agentHub(V2_ENABLED) : `
   <div class="guide-head">
     <h1>${title}</h1>
     <p>${desc}</p>
-    ${page === "agents" ? '<button id="copyServer" type="button" data-copy="https://amm.leanclient.app/mcp"><span>https://amm.leanclient.app/mcp</span><b>Copy</b></button>' : ''}
-  </div>
-  <div class="guide">
+  </div>`;
+  const start = page === "agents" ? masthead.replace("</head>", '<link rel="stylesheet" href="agents.css">\n</head>') : masthead;
+  return start + intro + `
+  <div class="guide" id="reference">
     <aside>
       <label class="find"><input type="search" id="find" aria-label="Search this guide" placeholder="Search this guide" autocomplete="off"></label>
       <details id="contents" open><summary>On this page</summary><nav aria-label="On this page">${navigation}</nav></details>
@@ -53,7 +56,7 @@ async function guide(page) {
     <article>
       <p id="noMatches" hidden>No matching sections. <button id="clearQuery" type="button">Clear search</button></p>
       ${body}
-      <div class="next-guide">${page === "docs" ? '<a href="/agents">Build with Lean AMM →</a>' : '<a href="/docs">Read the AMM guide →</a>'}<a href="#main">Back to top ↑</a></div>
+      <div class="next-guide">${page === "docs" ? '<a href="/agents">Connect an agent →</a>' : '<a href="/docs">Read the AMM guide →</a>'}<a href="#main">Back to top ↑</a></div>
     </article>
   </div>
 </main>
@@ -69,14 +72,14 @@ await mkdir("dist/s", { recursive:true });
 const shared = ["config.js","theme.js","app.js","logo.svg","lsol.png","shore.svg","style.css","markets.css"];
 if (V2_ENABLED) shared.push("v2.css");
 await writeFile("dist/index.html",index);
-for (const f of [...shared,"lsol.json","guide.css"]) await copyFile(f, join("dist",f));
+for (const f of [...shared,"lsol.json","guide.css","agents.css"]) await copyFile(f, join("dist",f));
 let stake = index;
 for (const f of shared) {
   await copyFile(f, join("dist","s",f));
   stake = stake.replaceAll('="' + f + '"', '="/s/' + f + '"');
 }
 stake = stake.replaceAll('href="/docs', 'href="https://amm.leanclient.app/docs')
-  .replaceAll('href="/agents', 'href="https://amm.leanclient.app/agents');
+  .replaceAll('href="/agents', 'href="https://leanclient.app/agents');
 await writeFile("dist/stake.html", stake);
 const front = stake.replace('href="https://amm.leanclient.app/docs" data-view="docs"', 'href="/docs" data-view="docs"')
   .replace('<html lang="en"', '<html data-client="true" lang="en"')

@@ -9,6 +9,7 @@ import { V2_ENABLED, V2_PROGRAM, V2_UPGRADE_AUTHORITY, V2_GENESIS, V2_BUILD_SHA2
 import { TOKEN, TOKEN_2022, WSOL, ataOf, authority } from "../src/amm.js";
 import { USDC, LSOL } from "../src/v2accounts.js";
 import { ammTools, handleMcp, PROGRAM } from "../src/mcp.js";
+import { JUPITER, PLACEHOLDER } from "../src/routePacket.js";
 // A test-only endpoint distinguishes the website's restricted v2 reader from the v1 relay.
 // The HTTP tests intercept fetch before any read.
 const stub = "https://reader.invalid/amm";
@@ -141,6 +142,151 @@ const inspect = f => ({ pool: f.quote.pool });
 const preview = "preview_v2_launch";
 const launch = f => ({ quote_mint: name(f.a), supply: "1000000000000000", starting_fdv: "5000000000",
   opening_fee_ppb: "3000000", curve: "balanced" });
+
+test("agent discovery, verified token controls, creation times and pool previews", async () => {
+  const f=fixture(), other=fixture({id:"older"}), r=relay(f,other);
+  const history=async()=>({from:100,through:300,gaps:1,opened:[
+    {pool:name(other.address),time:110},{pool:name(f.address),time:225},
+    {pool:name(key("missing")),time:240},
+  ]});
+  r.tools=ammTools(r.rpc,r.rpc,{history});
+  const info=await result(r,"about");
+  assert.deepEqual(info.projects.map(p=>p.name),["lean-amm","lean-launch","lean-proofs"]);
+  const mint=await result(r,"get_token",{mint:name(f.a)});
+  assert.equal(mint.decimals,6);
+  assert.equal(mint.supply,"0");
+  assert.equal(mint.token_program,name(TOKEN));
+  const pairs=await result(r,"list_new_pairs",{});
+  assert.equal(pairs.count,2);
+  assert.deepEqual(pairs.pairs.map(p=>p.pool),[name(f.address),name(other.address)]);
+  assert.equal(pairs.history.gaps,1);
+  const args={mint_a:name(f.a),mint_b:name(f.b),send_a:"1000000",send_b:"2000000",opening_fee_ppb:"3000000"};
+  const opened=await result(r,"preview_v2_pool",{...args,adjustable:true});
+  assert.equal(opened.reserve_a,args.send_a);
+  assert.equal(opened.liquidity,"1414213");
+  assert(opened.adjustable && opened.preview_only && !opened.instruction);
+  await fails(r,"preview_v2_pool",{...args,compound_bps:1},/compounding/);
+  await fails(r,"preview_v2_pool",{...args,adjustable:"true"});
+  await fails(r,"get_token",{mint:name(f.va)});
+  r.options.genesis="wrong";
+  await fails(r,"get_token",{mint:name(f.a)},/verify/);
+  await fails(r,"list_new_pairs",{},/verify/);
+});
+
+test("direct and two-pool quotes produce one ordered, bounded instruction sequence", async () => {
+  const f=fixture({id:"left"}), g=fixture({id:"right"});
+  put(g.p,16,f.b); put(g.av,0,f.b);
+  const r=relay(f,g);
+  r.tools=ammTools(r.rpc,r.rpc,{jupiter:async()=>{throw Error("do-not-echo");}});
+  const args={input_mint:name(f.a),output_mint:name(g.b),amount_in:"10000",slippage_bps:50};
+  const report=await result(r,"quote_route",args);
+  assert.equal(report.jupiter,"unavailable");
+  assert(!JSON.stringify(report).includes("do-not-echo"));
+  assert.equal(report.compared,1);
+  const [hop]=report.routes;
+  assert.equal(hop.via_mint,name(f.b));
+  assert.equal(hop.legs[0].minimum_out,hop.legs[1].amount_in);
+  const build={...hop.build_args,wallet:name(wallet)};
+  const tx=await result(r,"build_route",build);
+  assert.equal(tx.instructions.length,2);
+  assert(tx.atomic && !tx.signature);
+  const [a,b]=tx.instructions.map(i=>Buffer.from(i.data_base64,"base64"));
+  assert.equal(a.readBigUInt64LE(2),10000n);
+  assert.equal(a.readBigUInt64LE(10),b.readBigUInt64LE(2));
+  assert.equal(b.readBigUInt64LE(10),BigInt(hop.minimum_out));
+  assert.equal(tx.instructions[0].accounts[8].pubkey,tx.instructions[1].accounts[7].pubkey);
+  await fails(r,"build_route",{...build,minimum_out:"1"},/review/i);
+  await fails(r,"build_route",{...build,quote_slot:1},/expired/);
+  await fails(r,"build_route",{...build,amount_mid:"1"});
+  const direct=await result(r,"quote_route",{...args,output_mint:name(f.b),venue:"lean"});
+  const single=await result(r,"build_route",{...direct.routes[0].build_args,wallet:name(wallet)});
+  const q=await result(r,"quote_v2_swap",f.quote);
+  const one=await result(r,"build_v2_swap",buildArgs(q));
+  assert.deepEqual(single.instructions,[one.instruction]);
+  f.ax.writeBigUInt64LE(1n,64);
+  await fails(r,"build_route",build,/Insufficient/);
+  f.ax.writeBigUInt64LE(100000n,64); g.p.writeBigUInt64LE(3000001n,288);
+  await fails(r,"build_route",build,/review/i);
+  const ext=fixture({sideA:1}), chain=relay(ext);
+  const tax=await result(chain,"quote_route",{...args,input_mint:name(ext.a),output_mint:name(ext.b),venue:"lean"});
+  assert.equal(tax.routes[0].build_args,null);
+  assert.equal(tax.routes[0].legs[0].input_transfer_fee,"100");
+});
+
+test("external quotes use the checked Jupiter instruction and never supply build arguments", async () => {
+  const f=fixture({native:true}), r=relay(f);
+  const damm="cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG";
+  const src=ataOf(PLACEHOLDER,f.a,TOKEN),dst=ataOf(PLACEHOLDER,f.b,TOKEN);
+  const keys=[PLACEHOLDER,src,dst,f.a,f.b,TOKEN,TOKEN,JUPITER,
+    "D8cy77BBepLMngZx6ZukaTff5hCt1HrWyKk3Hnd9oitf",JUPITER,
+    damm,key("authority"),key("market"),src,dst,f.va,f.vb,f.b,f.a,PLACEHOLDER,
+    TOKEN,TOKEN,damm,key("events"),damm,JUPITER];
+  const inputMint=name(f.a),outputMint=name(f.b),inAmount="100000000",outAmount="7424625108";
+  const raw={inputMint,outputMint,inAmount,outAmount,slippageBps:50,otherAmountThreshold:"7387501983",
+    priceImpactPct:"0.03712",tables:[],routePlan:[{bps:10000,swapInfo:{ammKey:name(keys[12]),
+      label:"Meteora DAMM v2",inputMint,outputMint,inAmount,outAmount}}],
+    swapInstruction:{programId:name(JUPITER),
+      data:Buffer.from("bb64facc31c4af1400e1f50500000000d4c98aba01000000320000000000010000006c10270001","hex").toString("base64"),
+      accounts:keys.map((k,i)=>({pubkey:String(k),isSigner:i===0,isWritable:[1,2,12,13,14,15,16].includes(i)}))}};
+  r.tools=ammTools(r.rpc,r.rpc,{jupiter:async body=>{
+    assert.deepEqual(body,{inputMint,outputMint,amount:inAmount,slippageBps:50});
+    return raw;
+  }});
+  const args={input_mint:inputMint,output_mint:outputMint,amount_in:inAmount,slippage_bps:50,venue:"jupiter"};
+  const q=await result(r,"quote_route",args);
+  assert.equal(q.jupiter,"quoted");
+  assert.equal(q.routes[0].amount_out,outAmount);
+  assert.equal(q.routes[0].build_args,null);
+  assert(!JSON.stringify(q).includes("swapInstruction"));
+  raw.swapInstruction.accounts[14].pubkey=name(wallet);
+  const changed=await result(r,"quote_route",args);
+  assert.equal(changed.jupiter,"unavailable");
+  assert.equal(changed.routes.length,0);
+});
+
+test("existing position add, remove and claim verify the NFT, balances and exact reviewed action", async () => {
+  const f=fixture(), r=relay(f), position=key("position"), nft=key("nft"), holder=key("holder");
+  const pos=Buffer.alloc(320), token=Buffer.alloc(165);
+  pos.write("LEANPOS2"); put(pos,8,f.address); put(pos,40,nft);
+  pos.writeBigUInt64LE(100000n,72); pos.writeBigUInt64LE(2n,176);
+  put(token,0,nft);put(token,32,wallet);token.writeBigUInt64LE(1n,64);token[108]=1;
+  r.options.amend=(answer,keys)=>{
+    keys.forEach((k,i)=>{
+      if (k===name(position)) answer.value[i]=account(program,pos);
+      if (k===name(holder)) answer.value[i]=account(TOKEN,token);
+    });
+  };
+  const args={pool:name(f.address),position:name(position)};
+  const p=await result(r,"get_v2_position",args);
+  assert.equal(p.nft_mint,name(nft)); assert.equal(p.available,"100000");
+  assert(!p.ownership_checked);
+  for (const [action,fields,op] of [
+    ["add",{send_a:"1000",send_b:"2000",slippage_bps:50},1],
+    ["remove",{liquidity:"1000",slippage_bps:50},2],
+    ["claim",{},4],
+  ]) {
+    const q=await result(r,"quote_v2_liquidity",{...args,action,...fields});
+    const build={...q.build_args,wallet:name(wallet),nft_account:name(holder)};
+    const receipt=await result(r,"build_v2_liquidity",build);
+    assert(receipt.ownership_checked);
+    const ix=receipt.instruction,data=Buffer.from(ix.data_base64,"base64");
+    assert.equal(ix.program_id,V2_PROGRAM);
+    assert.equal(ix.accounts[3].pubkey,name(position));
+    assert.equal(ix.accounts[4].pubkey,name(holder));
+    assert.equal(data[0],op);
+    assert.equal(data.length,op===4 ? 3 : 27);
+    if (op===1) assert.equal(data.readBigUInt64LE(17),995n);
+    if (op===2) assert.equal(data.readBigUInt64LE(17),1990n);
+    await fails(r,"build_v2_liquidity",{...build,review_sha256:"0".repeat(64)},/review/i);
+    put(token,32,key("moved"));
+    await fails(r,"build_v2_liquidity",build);
+    put(token,32,wallet);
+  }
+  await fails(r,"quote_v2_liquidity",{...args,action:"remove",liquidity:"100001",slippage_bps:50},/unlocked/);
+  await fails(r,"quote_v2_liquidity",{...args,action:"claim",send_a:"0"});
+  put(pos,8,key("other pool"));
+  await fails(r,"get_v2_position",args,/pool/);
+});
 
 test("the enabled interface keeps v1 and v2 separate and rejects malformed input before any reads", async () => {
   const r = relay(), q = r.first.quote;

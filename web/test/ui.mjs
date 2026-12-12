@@ -8,6 +8,7 @@ import { address, program, owner, examplePool, serialize } from "./accounts.mjs"
 import * as amm from "../src/amm.js";
 import { V2_ENABLED } from "../src/v2deployment.js";
 import { TRUSTED } from "../src/tokens.js";
+import { checkAgentGuide } from "./agentGuide.mjs";
 const { chromium } = await import(process.env.BROWSER_DRIVER || "playwright");
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
 const policy = JSON.parse(readFileSync("vercel.json","utf8")).headers[0].headers.find(h=>h.key==="Content-Security-Policy").value;
@@ -185,9 +186,7 @@ try {
  await fill("find","zzznoresult");await visible("#noMatches");await click("clearQuery");
  await fill("find","minimum received");await visible("#contents a:not([hidden])");await page.locator("#contents a:not([hidden])").first().click();await fits();
  stage="agents";
- await page.goto(base+"/agents");await click("copyServer");assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),"https://amm.leanclient.app/mcp");
- await page.locator(".codeframe button").first().click();assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/codex mcp add/);
- assert.equal(await page.locator("article section").count(),V2_ENABLED?11:7);
+ await checkAgentGuide(page,base,V2_ENABLED);
  if (V2_ENABLED) {
    const section=page.locator("#v2-launch-preview");
    assert.match(await section.textContent(),/preview_v2_launch/);
@@ -201,6 +200,10 @@ try {
  await fits();
  stage="presale discovery";
  await page.goto(base+"/front.html");
+ for (const selector of ['.nav [data-view="agents"]', '.lc-features a[href$="/agents"]']) {
+   await visible(selector);
+   assert.equal(await page.getAttribute(selector,"href"),"/agents");
+ }
  assert.equal(await page.getByRole("link",{name:"Presales",exact:true}).getAttribute("href"),launchOrigin+"/");
  const openPreview=async()=>{
    await page.locator("#lcPresales").scrollIntoViewIfNeeded();

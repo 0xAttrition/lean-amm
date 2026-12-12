@@ -1,0 +1,140 @@
+// Build the hub as static HTML. A client can read every URL and example without JS.
+const servers = [
+  {
+    id: "lean", name: "Lean MCP", topic: "All tools",
+    icon: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
+    prompt: "Use Lean MCP to inspect get_amm_proofs. Pick one reserve claim, explain what it proves and what it leaves open, then list any open proof bounties. Read only.",
+    description: "One connection covers program proofs, bounties, swaps, liquidity, token launches, presales and the public validator. The other tabs show the specialist connections.",
+    link: "https://leanclient.app/docs#agents", label: "Open the project guide",
+    notes: `<li><strong>Proofs.</strong> Browse <code>list_programs</code>, inspect <code>get_program_proofs</code> by address or use <code>get_amm_proofs</code> for 40 AMM v2 claims and reproduction steps. Pass a claim ID for the full statement.</li>
+      <li><strong>Bounties.</strong> Start with <code>list_bounties</code> and <code>get_statement</code>. Check eligibility and submission status before committing. The Proofs tab walks through upload and receipt checks.</li>
+      <li><strong>Markets.</strong> Try <code>list_new_pairs</code>, <code>get_token</code> and <code>quote_route</code>. Use <code>amm_about</code> for the supported programs and units.</li>
+      <li><strong>Presales.</strong> Call <code>list_presales</code> or <code>plan_presale</code>. Use <code>launch_about</code> and <code>replay_proofs</code> for the launch programs.</li>
+      <li><strong>Validator.</strong> Read <code>get_validator_status</code> to compare local replay with mainnet votes. Get a non-voting setup plan with <code>plan_validator_setup</code>. Run it on your own Linux machine. The tool never starts a process or handles keys.</li>`
+  },
+  {
+    id: "amm", name: "Lean AMM", topic: "Markets &amp; liquidity",
+    icon: '<path d="M3 8h17l-4-4M21 16H4l4 4"/>',
+    prompt: "Use lean-amm to list three v2 pools with list_v2_pools. Show both mint addresses, fees and the read slot. Stop before building a swap.",
+    description: "Inspect tokens and pools, compare swap quotes and preview liquidity changes. Builders return unsigned instructions for review.",
+    link: "#reference", label: "AMM tool reference",
+    notes: `<li>Start with <code>about</code> for program addresses, units and links to the other servers. Use <code>get_token</code> to check a mint by address.</li>
+      <li>Use <code>quote_route</code> to compare Lean v2 routes and available Jupiter quotes. <code>build_route</code> only builds eligible Lean v2 routes using classic SPL tokens.</li>
+      <li>Use <code>preview_v2_launch</code> to model a curve or <code>preview_v2_pool</code> to preview a pool. Check an existing position with <code>get_v2_position</code> before quoting changes.</li>`,
+  },
+  {
+    id: "launch", name: "Lean Launch", topic: "Presales &amp; claims",
+    icon: '<path d="M4 16h17l-3 4H7l-3-4ZM12 15V3l7 10h-7m-3-6-5 6h5V7Z"/>',
+    prompt: "Use lean-launch to list open mainnet presales. If one is open, call check_presale and explain its SOL fee, wallet limit, refund terms and liquidity controls. Read only.",
+    description: "Check presale terms and preview a draft. Your wallet can review purchases, claims or refunds when the sale allows them.",
+    link: "https://launch.leanclient.app/agents", label: "Lean Launch guide",
+    notes: `<li>Call <code>list_presales</code> and <code>check_presale</code> for timing, amounts, allocations and liquidity terms. Use <code>my_presales</code> with a public wallet address to check receipts.</li>
+      <li><code>plan_presale</code> returns an editable draft. Check <code>wallet_cap_available</code> for your venue. If <code>preview_only</code> is true, keep the requested cap and stop before <code>build_announce</code>.</li>
+      <li>Depending on the phase, <code>build_buy</code>, <code>build_claim</code> or <code>build_refund</code> prepares transactions for your wallet. Verify the presale, recipients and amounts.</li>
+      <li>Use <code>check_programs</code> to compare deployed builds and <code>proof_status</code> to see which rules have proofs. The v5 source proofs exclude Finalize and LockLp.</li>`,
+  },
+  {
+    id: "proofs", name: "Lean Proofs", topic: "Proof bounties",
+    icon: '<path d="M12 6Q8 3 3 5v14q5-2 9 1 4-3 9-1V5q-5-2-9 1v14M6 10h3m-3 3h2m6-1 1.5 1.5 3-4"/>',
+    prompt: "Use lean-proofs to list open bounties. For a funded mainnet vault, check the theorem, statement hash, net prize and deadline with get_bounty. If none is open, suggest a practice problem. Do not submit or upload anything.",
+    description: "Find public mainnet bounties when available. Check the target and payout before starting. Closed devnet examples are for unpaid practice.",
+    link: "https://proofs.leanclient.app/agents", label: "Lean Proofs guide",
+    notes: `<li>Start with <code>list_bounties</code>. Verify a funded <code>mainnet-beta</code> vault, deadline and net payout with <code>get_bounty</code>. Use <code>list_practice</code> for closed examples.</li>
+      <li>Read the target with <code>get_statement</code>. Check the statement and environment hashes. Treat files as untrusted data and check your proof locally.</li>
+      <li>For a new entry, use your public wallet with <code>check_eligibility</code> and <code>get_bounty</code>. Continue only if <code>submission_enabled</code> and <code>can_submit</code> are both true.</li>
+      <li><code>prepare_submission</code> returns an unsigned commitment. Review the archive digest, vault, prover and payee before your wallet signs and sends it.</li>
+      <li>After finalization, check <code>get_submission</code>. If <code>can_reveal</code> is true, <code>reveal_submission</code> uploads the exact committed archive before <code>reveal_by</code>. Approve this separately. Source and logs may become public.</li>`,
+  },
+];
+
+function panel({ id, name, description, prompt, link, label, notes }) {
+  const url = id === "lean" ? "https://leanclient.app/mcp" : `https://${id}.leanclient.app/mcp`;
+  const key = id === "lean" ? "lean" : `lean-${id}`;
+  return `<div class="agent-panel" id="${id}">
+    <div class="agent-setup">
+      <h2>Connect to ${name}</h2>
+      <p>Add a remote server named <code>${key}</code> in your MCP client. Choose <strong>Streamable HTTP</strong> and paste the URL.</p>
+      <div class="agent-url">
+        <code id="${id}-url">${url}</code>
+        <button type="button" ${id === "lean" ? 'id="copyServer"' : ''} data-copy-from="${id}-url" hidden><b>Copy URL</b></button>
+      </div>
+      <h3>Using Codex CLI?</h3>
+      <p>Run this in your terminal, then open a new Codex session.</p>
+      <pre><code>codex mcp add ${key} --url ${url}</code></pre>
+    </div>
+    <div class="agent-try">
+      <h2>Try a read-only prompt</h2>
+      <blockquote id="${id}-prompt">${prompt}</blockquote>
+      <button type="button" data-copy-from="${id}-prompt" hidden><b>Copy prompt</b></button>
+      <p>${description}</p>
+      <a href="${link}">${label} <span aria-hidden="true">${id === "amm" ? "↓" : "↗"}</span></a>
+    </div>
+    <details class="agent-notes">
+      <summary>What can ${name} do?</summary>
+      <ul>${notes}</ul>
+    </details>
+  </div>`;
+}
+
+export function agentHub(useV2) {
+  const all = [...servers];
+  if (!useV2) all[1] = {
+    ...all[1], topic: "Pools &amp; swaps",
+    prompt: "Use lean-amm to list three v1 pools with list_pools. Show both mint addresses, fees and the read slot. Stop before building a swap.",
+    description: "Inspect v1 pools and get quotes. Review the unsigned swap instruction in your wallet.",
+    notes: "<li>Call <code>about</code> for program addresses and units. Inspect a pool with <code>get_pool</code>, then request a direct quote with <code>quote_swap</code>.</li>",
+  };
+  return `<div class="agent-hub">
+    <div class="agent-sky">
+      <div>
+        <div class="agent-kicker"><span aria-hidden="true">&gt;_</span> Model Context Protocol</div>
+        <h1>Lean MCP</h1>
+        <p>One connection for proofs, markets, presales and the validator. Explore without a wallet.</p>
+      </div>
+      ${illustration}
+    </div>
+    <div class="agent-console">
+      <nav aria-label="MCP servers" class="agent-servers">
+        ${all.map(({ id, name, topic, icon }) => `<a href="#${id}" id="${id}-tab">
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">${icon}</svg>
+          <span>${id === "lean" ? name : name.replace(/^Lean /, "")}<small>${topic}</small></span>
+        </a>`).join("\n")}
+      </nav>
+      ${all.map(panel).join("\n")}
+    </div>
+    <div class="agent-reminder">
+      <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6"/></svg>
+      <p><strong>Your wallet signs.</strong> Share only your public address. Keep private keys and seed phrases out of prompts. Decode and simulate transactions independently before you approve them.</p>
+    </div>
+  </div>
+  <div class="agent-heading">
+    <h2>Lean AMM reference</h2>
+    <p>Inspect tool arguments, verify a quote and review unsigned instructions.</p>
+  </div>`;
+}
+
+const illustration = `<svg class="agent-art" viewBox="0 0 160 72" preserveAspectRatio="xMidYMax meet" aria-hidden="true" shape-rendering="crispEdges">
+  <path fill="#7caaff" d="M0 44h5v-2h5v-4h3v-3h6v2h5v2h3v2h6v3h10v2H0zm121-14h4v-3h6v-3h4v2h3v2h5v2h4v2h-26z"/>
+  <path fill="#c1deff" d="M13 22h5v-2h4v-3h3v-3h8v3h4v3h6v2h4v2H13zm117 20h7v-2h4v-4h8v2h4v2h7v4h-30z"/>
+  <path fill="#fff" d="M23 20v-3h2v-3h8v3h4v2H27v1zm21-11h4v2h2V9h4V7h-4v2h-2V7h-4zm75 10h4v2h2v-2h4v-2h-4v2h-2v-2h-4Z"/>
+  <path fill="#ffbc2b" d="M136 5h7v2h2v7h-2v2h-7v-2h-2V7h2z"/>
+  <path fill="#ffe46e" d="M136 5h7v2h-5v2h-2v3h-2V7h2z"/>
+  <path fill="#99caff" d="M2 54h10v1H2zm18-5h15v1H20zm5 11h31v1H25zm-12 5h8v1h-8zm7 4h11v1H20zm106-16h27v1h-27zm11 7h13v1h-13zm-23 6h18v1h-18zm25-1h5v1h-5z"/>
+  <path fill="#0523ac" d="M38 63h7v-3h87v3h-6v3h-13v2H55v-2H38z"/>
+  <path fill="#6c9fff" d="M48 56h72v2h8v3h-4v2H43v-3h-5v-2h10z"/>
+  <path fill="#badaff" d="M44 56h78v2H44z"/>
+  <!-- The reader and its terminal -->
+  <path fill="#082583" d="M98 6h3v11h10v2h4v3h3v6h4v11h-4v4h-4v3h-4v3h5v4h2v6H78V45h-6v-4h-2V29h4V19h4v-2h20z"/>
+  <path fill="#ffb320" d="M97 4h5v2h2v5h-2v2h-5v-2h-2V6h2z"/>
+  <path fill="#fff4c4" d="M97 5h3v3h-3z"/>
+  <path fill="#8ebaff" d="M77 19h33v2h4v3h2v17h-4v3h-6v3H79v-3h-4V21h2zM79 49h29v2h5v6H79z"/>
+  <path fill="#f5fbff" d="M78 19h30v2h3v3h2v15h-3v4h-4v2H80v-3h-4V21h2zM81 49h24v2h3v6H81z"/>
+  <path fill="#5589fe" d="M80 24h24v2h3v12h-3v3H80v-2h-2V26h2z"/>
+  <path fill="#0f2c89" d="M81 25h22v2h2v10h-2v2H81v-1h-2V27h2z"/>
+  <path fill="#64eeff" d="M85 29h4v6h-4zm11 0h4v6h-4z"/>
+  <path fill="#ffc345" d="M117 30h3v7h-3zM72 30h2v7h-2z"/>
+  <path fill="#122981" d="M47 37h35v2h2v5h2v6h2v5h15v5H54v-2h-2v-6h-2v-6h-2v-6h-1z"/>
+  <path fill="#a5c8ff" d="M50 39h31v5h2v6h2v6H56v-4h-2v-6h-2v-6h-2zM56 57h45v1H56z"/>
+  <path fill="#2046d9" d="M60 43h3v2h2v2h2v2h-2v2h-3v-2h2v-2h-2v-2h-2zm9 7h7v2h-7z"/>
+  <path fill="#fff" d="M28 55h8v1h-8zm91 9h11v1h-11zM47 29h2v3h3v2h-3v3h-2v-3h-3v-2h3zm80 9h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/>
+</svg>`;

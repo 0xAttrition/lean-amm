@@ -1,17 +1,9 @@
 <section id="connect">
-  <h2>Connect your agent</h2>
-  <p>Use the Lean AMM Model Context Protocol (MCP) server to find pools, inspect reserves and quote swaps on <strong>Solana mainnet, v1</strong>. You can do all three without a wallet. When you need to build a swap, the server can prepare one unsigned instruction for your app to review.</p>
-  <h3>Codex</h3>
-  <p>Run these commands in the terminal where you use Codex. The second command shows the saved connection.</p>
-  <pre><code>codex mcp add lean-amm --url https://amm.leanclient.app/mcp
-codex mcp get lean-amm</code></pre>
-  <p>Start a new Codex session and try this prompt.</p>
-  <pre><code>Use lean-amm to find up to three pools that trade wrapped SOL.
-Show both mint addresses, fees in basis points and the read slot.
-Only read pool data. Stop before building a swap.</code></pre>
-  <h3>Other MCP clients</h3>
-  <p>Add a remote server named <code>lean-amm</code>. Choose <strong>Streamable HTTP</strong> and paste <code>https://amm.leanclient.app/mcp</code> into the URL field. Leave authentication empty. Confirm that <code>tools/list</code> returns the <a href="#tools">five tools</a>.</p>
-  <p><strong class="warning">Keep signing in your wallet.</strong> Never paste a seed phrase, private key or credential into an agent prompt. Only <code>build_swap</code> needs your public wallet address. The server cannot sign or submit a transaction.</p>
+  <h2>Check your setup</h2>
+  <p><a href="#amm">Connect to Lean AMM</a> over Streamable HTTP. Leave authentication empty. In Codex, check the saved connection with this command.</p>
+  <pre><code>codex mcp get lean-amm</code></pre>
+  <p>Request <code>tools/list</code> in your MCP client to see the available <a href="#tools">v1 tools</a>. Call <code>about</code> to check the program addresses and units for Solana mainnet. Pool reads and quotes require no wallet.</p>
+  <p>Builders use your public address. Check every account, amount, fee and minimum output before assembling the transaction. The AMM server cannot sign or submit it.</p>
 </section>
 
 <section id="first-call">
@@ -41,7 +33,7 @@ Only read pool data. Stop before building a swap.</code></pre>
 </section>
 
 <section id="tools">
-  <h2>Five tools</h2>
+  <h2>V1 tools</h2>
   <p>Use full base58 addresses. A mint identifies one token. A pool identifies one market for a pair. Several pools can trade the same pair at different prices.</p>
   <div class="table-scroll" role="region" aria-label="Lean AMM tool arguments and results" tabindex="0">
     <table>

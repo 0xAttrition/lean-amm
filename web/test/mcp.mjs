@@ -92,7 +92,9 @@ assert.equal(about.version, "v1");
 assert.equal(about.program, PROGRAM);
 assert.equal(about.wrapped_sol_mint, str(amm.WSOL));
 const v1Names = ["about", "list_pools", "get_pool", "quote_swap", "build_swap"];
-const v2Names = ["list_v2_pools", "get_v2_pool", "quote_v2_swap", "build_v2_swap", "preview_v2_launch"];
+const v2Names = ["list_v2_pools", "get_v2_pool", "quote_v2_swap", "build_v2_swap", "preview_v2_launch",
+  "get_token", "list_new_pairs", "quote_route", "build_route", "preview_v2_pool", "get_v2_position",
+  "quote_v2_liquidity", "build_v2_liquidity"];
 assert.deepEqual(tools.list().map((t) => t.name), V2_ENABLED ? [...v1Names, ...v2Names] : v1Names);
 assert.deepEqual(about.v2?.tools, V2_ENABLED ? v2Names : undefined);
 if (!V2_ENABLED) for (const name of v2Names) await fails(name, {}, tools, /Unknown tool/);
@@ -273,6 +275,10 @@ try {
   assert.equal((await post("{}", { headers: {} })).status, 415);
   const headers = { origin: "https://amm.leanclient.app", "content-type": "application/json", "mcp-protocol-version": "2025-06-18" };
   assert.equal((await post(message("ping"), { headers })).status, 200);
+  assert.equal((await post(message("ping"), { headers:{...headers,origin:"https://leanclient.app"} })).status, 200);
+  for (const origin of ["https://other.leanclient.app","https://leanclient.app.invalid","http://leanclient.app","null",""]) {
+    assert.equal((await post(message("ping"), { headers:{...headers,origin} })).status,403);
+  }
   assert.equal((await post(message("ping"), { headers: { ...headers, "mcp-protocol-version": "redact-this" } })).status, 400);
   assert.equal((await post("x".repeat(16385))).status, 413);
   assert.equal((await post("{")).json.error.code, -32700);
@@ -282,7 +288,7 @@ try {
   assert.equal((await post({ jsonrpc: "2.0", method: "notifications/initialized" })).status, 202);
   const hello = await post(JSON.stringify(message("initialize", { protocolVersion: "2025-06-18" })));
   assert.equal(hello.status, 200);
-  assert.equal(hello.json.result.serverInfo.name, "lean-amm");
+  assert.equal(hello.json.result.serverInfo.name, "lean-mcp");
   assert.equal(hello.json.result.protocolVersion, "2025-06-18");
   assert.equal((await post(message("initialize", { protocolVersion: "redact-this" }))).json.result.protocolVersion, "2025-11-25");
   assert.equal((await post(message("ping"))).json.id, 42);

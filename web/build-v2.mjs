@@ -44,15 +44,13 @@ export async function guidePage(page,body) {
   if (page==="agents") {
     const v2=await read("v2-agents.html");
     return body
-      .replace("Solana mainnet, v1","Solana mainnet, v1 and v2")
-      .replace("five tools</a>","five v1 tools</a> and <a href=\"#v2-tools\">five v2 tools</a>")
-      .replace("<h2>Five tools</h2>", "<h2>V1 tools</h2>")
+      .replace("v1 tools</a>", 'v1 tools</a> and <a href="#v2-tools">v2 tools</a>')
       .replace('<section id="tools">',v2+'\n<section id="tools">')
       .replace("<h2>Verify a quote</h2>", "<h2>Verify a v1 quote</h2>")
       .replace("<h2>Run a read-only example</h2>", "<h2>Try a v1 read</h2>")
       .replace("<h2>Review an unsigned swap</h2>", "<h2>Review a v1 swap</h2>")
-      .replace("The MCP server quotes one v1 pool at a time.", "Each quote uses one pool at a time.")
-      .replace('The <a href="/docs#v2">v2 preview</a> is outside these tools.','See <a href="#v2-compare">comparing v1 and v2 quotes</a>.');
+      .replace("The MCP server quotes one v1 pool at a time.", "Direct swap quotes use one pool. The <a href=\"#routes\">route tool</a> compares v2 paths and available Jupiter quotes.")
+      .replace('The <a href="/docs#v2">v2 preview</a> is outside these tools.','See <a href="#v2-compare">how to verify a v2 read</a>.');
   }
   const v2=await read("v2-body.html");
   let text=body.slice(0,body.indexOf('<section id="v2">'));
