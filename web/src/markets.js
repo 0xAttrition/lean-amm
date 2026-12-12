@@ -244,7 +244,11 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
     series.main.setData(mode==="line"?bars.map(b=>({time:b.time,value:b.close})):bars.map(({time,open,high,low,close})=>({time,open,high,low,close})));
     series.volume.setData(bars.filter(b=>known(b.volume)&&b.volume>=0).map(b=>({time:b.time,value:b.volume,color:(b.close>=b.open?up:down)+"50"})));
     legend(lastChart.last);
-    if(first)chart.timeScale().setVisibleLogicalRange({from:bars.length-Math.max(25,Math.min(bars.length+2,88)),to:bars.length+3});
+    if(first){
+      const few=bars.length<14;
+      chart.timeScale().setVisibleLogicalRange(few?{from:-4,to:bars.length+3}:
+        {from:Math.max(-2,bars.length-88),to:bars.length+3});
+    }
   }
   function refresh(mint){
     const id=++generation;
@@ -305,5 +309,97 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
   $("ckFit").onclick=()=>chart?.timeScale().fitContent();
   new MutationObserver(()=>{if(detail&&!$("view-token").hidden)draw();}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
   function close(){generation++;reset();detail=null;}
-  return {update,refresh,current,close};
+  // Reuse price, volume and candle caches from the pair explorer. No
+  // background market polling on the AMM-only page or below a closed tab.
+  const front=document.documentElement.hasAttribute("data-client");
+  const previews=new Map();
+  let visible=false,sortBy="volume",homeRun=0,lastHome="",homeTime=0;
+  function trend(id){
+    const values=previews.get(id);
+    if(!values || values.length<2)return '<span class="lc-dash">—</span>';
+    const low=Math.min(...values),high=Math.max(...values);
+    const d=values.map((v,i)=>(i?"L":"M")+(i*124/(values.length-1)).toFixed(2)+" "+
+      (high===low?18:33-30*(v-low)/(high-low)).toFixed(2)).join("");
+    const up=values.at(-1)-values[0];
+    return `<svg class="${color(up)}" viewBox="0 0 124 36" fill="none" aria-hidden="true">
+      <path d="${d} V36H0Z" fill="currentColor" opacity=".08"/>
+      <path d="${d}" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  }
+  function highlights(){
+    const source=orderedPairs(rows,{text:"",field:sortBy,asc:false});
+    const items=source.filter(p=>known(p[sortBy])).slice(0,5);
+    return items.length ? items : source.slice(0,5);
+  }
+  function showHighlights(items){
+    const container=$("lcRows");
+    const text=items.map(p=>{
+      const name=esc(tokens.info(p.base).symbol||tokens.short(p.base));
+      return `<a href="${esc(url(p))}" class="lc-columns lc-entry">
+        <span class="lc-identity"><span class="mk-icons">${icon(tokens.info(p.base))}${icon(tokens.info(p.quote))}</span>
+        <span class="mk-name"><strong>${name} <small>/ ${label(p.quote)}</small></strong><span>${venue(p)} · ${short(p.base)}</span></span></span>
+        <span class="lc-trend">${trend(p.id)}</span>
+        <span class="lc-value">${esc(px(p.price))}</span>
+        <span class="lc-change ${color(p.change)}">${pct(p.change)}</span>
+        <span class="lc-volume">${vol(p)}</span>
+        <span class="lc-depth">${sortBy==="createdAt"?age(p.createdAt):usd(p.liquidity)}</span>
+        <span class="lc-arrow" aria-hidden="true">→</span></a>`;
+    }).join("");
+    if(!text||container._rendered===text)return;
+    const focused=container.contains(document.activeElement) && document.activeElement.getAttribute("href");
+    container.innerHTML=text;
+    container._rendered=text;
+    guardIcons(container);
+    if(focused)[...container.querySelectorAll("a")].find(a=>a.getAttribute("href")===focused)?.focus({preventScroll:true});
+  }
+  async function home(force=false){
+    if(!front || !visible || $("view-swap").hidden)return;
+    if(!ready() && !pools().length && !force)return;
+    const signature=sortBy+pools().map(p=>String(p.address)).join(",");
+    if(!force && signature===lastHome && Date.now()-homeTime<55000)return;
+    const run=++homeRun;
+    lastHome=signature;homeTime=Date.now();
+    const stale=()=>run!==homeRun || $("view-swap").hidden;
+    try{
+      await update();
+      if(stale()){if(run===homeRun)lastHome="";return;}
+      const items=highlights();
+      showHighlights(items);
+      const jobs=items.slice();
+      const worker=async()=>{
+        while(jobs.length && !stale()){
+          const p=jobs.shift();
+          const h=await service.history(p,300).catch(()=>null);
+          if(!h || stale())continue;
+          const values=h.candles.map(b=>b.close).filter(n=>known(n)&&n>0).slice(-48);
+          if(values.length)previews.set(p.id,values);
+          showHighlights(items);
+        }
+      };
+      await Promise.all([worker(),worker()]);
+    }catch{
+      if(!stale()&&!$("lcRows")._rendered)$("lcRows").innerHTML='<div class="lc-load">Market data is unavailable. <a href="#pairs">Open all pairs →</a></div>';
+    }
+  }
+  if(front){
+    $("lcRows").onclick=e=>{
+      const link=e.target.closest("a");
+      if(!link||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+      e.preventDefault();onMarket(link.getAttribute("href"));
+    };
+    $("lcSort").onclick=e=>{
+      const b=e.target.closest("[data-by]");
+      if(!b||sortBy===b.dataset.by)return;
+      sortBy=b.dataset.by;
+      onPress("lcSort","by",sortBy);
+      $("lcMarkets").querySelector(".lc-columns span:nth-child(6)").textContent=sortBy==="createdAt"?"Age":"Liquidity";
+      if(rows.length)showHighlights(highlights());
+      home(true);
+    };
+    setTimeout(()=>{if(!lastHome && !ready())home(true);},9500);
+    if("IntersectionObserver" in window){
+      new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;if(visible)home();},
+        {rootMargin:"140px"}).observe($("lcMarkets"));
+    }else visible=true;
+  }
+  return {update,refresh,current,close,home};
 }

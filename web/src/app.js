@@ -234,6 +234,7 @@ async function loadPools() {
   render();
   if (!$("view-token").hidden && tk.mint) { renderTokenHead(); refreshToken(); }
   if (!$("view-pairs").hidden) markets.update();
+  markets.home();
 }
 
 /** lSOL's stake pool, and what its reserve can pay out now (less the reserve's own rent). */
@@ -606,6 +607,11 @@ function renderSwap() {
 
 // ------------------------------------------------------------------ rendering: pools
 
+function poolChart(p) {
+  const base=key(p.mintA)===SOL ? p.mintB : p.mintA;
+  return `<a class="lc-pool-link" href="?t=${key(base)}&amp;market=${key(p.address)}#token">Chart <span aria-hidden="true">↗</span></a>`;
+}
+
 function renderV2Row(p) {
   const id=key(p.address), a=esc(sym(p.mintA)), b=esc(sym(p.mintB));
   const tvl=tvlOf(p), positions=next.owned(p);
@@ -619,7 +625,7 @@ function renderV2Row(p) {
   return `<div class="prow v-row">
     <div class="pair"><span class="pairicons">${icon(tokens.info(p.mintA))}${icon(tokens.info(p.mintB))}</span>
       <div><b>${a} / ${b} <span class="chip v-tag">V2 · ${next.pct(p.rate)}</span></b>
-        <small><a target="_blank" rel="noopener" href="${solscan("account",id)}">${tokens.short(id)}</a></small>
+        <small><a target="_blank" rel="noopener" href="${solscan("account",id)}">${tokens.short(id)}</a> ${poolChart(p)}</small>
         ${status?`<small class="${blocked?"bad":"warn"}">${esc(status)}</small>`:""}
         ${p.adjustable && !status.startsWith("Adjustable")?'<small class="bad">Adjustable · effectively unlocked</small>':""}</div></div>
     <div class="num"><span class="k">Liquidity</span>${tvl && !p.impaired?dollars(tvl):"–"}</div>
@@ -642,11 +648,12 @@ function renderPools() {
   if ($("retryPools")) $("retryPools").onclick = loadPools;
   $("statPools").textContent = !loadedOnce && !combined.length ? "–" : combined.length.toLocaleString("en-US");
   $("statTvl").textContent = total ? dollars(total) : "–";
-  const rows = combined.filter((p) => (!sel.mine || (p.version===2 ? next.owned(p).length : lpHeld(p)>0n)) && (!q ||
+  const version=$("poolVersion").value;
+  const rows = combined.filter((p) => (!version || (p.version===2?"2":"1")===version) && (!sel.mine || (p.version===2 ? next.owned(p).length : lpHeld(p)>0n)) && (!q ||
     [sym(p.mintA), sym(p.mintB), tokens.info(p.mintA).name, tokens.info(p.mintB).name, p.mintA.toBase58(), p.mintB.toBase58(), p.address.toBase58()]
       .some((s) => (s || "").toLowerCase().includes(q))));
   if (!rows.length) {
-    $("poolList").innerHTML = `<div class="empty-state">${readError && !pools.length ? "Retrying the connection…" : !loadedOnce ? "Loading pools…" : sel.mine && !user ? '<button type="button" data-wallet>Connect wallet to view positions</button>' : q ? 'No matching pools. <button type="button" data-clear>Clear search</button>' : sel.mine ? 'No positions found. <button type="button" data-all>Browse all pools</button>' : "No pools yet. Open the first one."}</div>`;
+    $("poolList").innerHTML = `<div class="empty-state">${readError && !pools.length ? "Retrying the connection…" : !loadedOnce ? "Loading pools…" : sel.mine && !user ? '<button type="button" data-wallet>Connect wallet to view positions</button>' : q || version ? 'No matching pools. <button type="button" data-clear>Reset filters</button>' : sel.mine ? 'No positions found. <button type="button" data-all>Browse all pools</button>' : "No pools yet. Open the first one."}</div>`;
     return;
   }
   const head = `<div class="prow headrow"><span>Pool</span><span>Liquidity</span><span>Price</span><span>Reserves</span><span>Your share</span><span></span></div>`;
@@ -662,7 +669,7 @@ function renderPools() {
     const h = lpHeld(p);
     const share = h > 0n && p.shares > 0n ? `<span class="chip mine">${((Number(h) / Number(p.shares)) * 100).toPrecision(3)}%</span>` : `<span style="color:var(--ink-3)">–</span>`;
     return `<div class="prow">
-      <div class="pair"><span class="pairicons">${icon(ia)}${icon(ib)}</span><div><b>${esc(sym(p.mintA))} / ${esc(sym(p.mintB))} <span class="chip">${modern?"V1 · ":""}${p.fee / 100}%</span>${launch}</b><small><a href="${solscan("account", p.address.toBase58())}" target="_blank" rel="noopener">${tokens.short(p.address)}</a></small></div></div>
+      <div class="pair"><span class="pairicons">${icon(ia)}${icon(ib)}</span><div><b>${esc(sym(p.mintA))} / ${esc(sym(p.mintB))} <span class="chip">${modern?"V1 · ":""}${p.fee / 100}%</span>${launch}</b><small><a href="${solscan("account", p.address.toBase58())}" target="_blank" rel="noopener">${tokens.short(p.address)}</a> ${poolChart(p)}</small></div></div>
       <div class="num"><span class="k">Liquidity</span>${tvl ? dollars(tvl) : "–"}</div>
       <div class="num"><span class="k">Price</span>${price}</div>
       <div class="num" style="font-size:14px"><span class="k">Reserves</span>${fmt(p.resA, p.decA, 2)} ${esc(sym(p.mintA))}<br>${fmt(p.resB, p.decB, 2)} ${esc(sym(p.mintB))}</div>
@@ -826,6 +833,8 @@ function showView() {
     markets.close();
     tk.selection=null;
     if(v==="pairs")markets.update();
+    if(v==="swap")markets.home();
+    if(v==="stake")validatorStatus();
     renderSwap();
   }
   const current = ({ token:"pairs", create:"pools" })[v] || v;
@@ -834,6 +843,7 @@ function showView() {
     else a.removeAttribute("aria-current");
   }
   document.title = ({swap:"Swap", pairs:"New pairs", token:"Token", stake:"Stake", launch:"Launchpad", pools:"Pools", create:"New pool"})[v] + " · Lean AMM";
+  if(document.documentElement.hasAttribute("data-client"))document.title=v==="swap"?"Lean Client · Swap on Solana":document.title.replace("· Lean AMM","· Lean Client");
   if (v === "create" && !modern && !open.infoA) refreshOpenMints().then(renderOpen);
   scrollTo({ top: 0 });
 }
@@ -1068,11 +1078,12 @@ function openManage(k, tab = "dep") {
 }
 $("poolSearch").oninput = renderPools;
 $("fAll").onclick = () => { sel.mine = false; renderPools(); };
+$("poolVersion").onchange=renderPools;
 $("fMine").onclick = () => { sel.mine = true; renderPools(); };
 $("poolList").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.hasAttribute("data-wallet")) return askWallet();
-  if (b.hasAttribute("data-clear")) { $("poolSearch").value = ""; renderPools(); return; }
+  if (b.hasAttribute("data-clear")) { $("poolSearch").value = ""; $("poolVersion").value=""; renderPools(); return; }
   if (b.hasAttribute("data-all")) { sel.mine = false; renderPools(); return; }
   if (modern && (b.dataset.vpool || b.dataset.vswap)) {
     const p=next.state.pools.find(x=>key(x.address)===(b.dataset.vpool||b.dataset.vswap));
@@ -1210,7 +1221,29 @@ function defaultWay(ways) {
   return reserve || (pool && pool.disc <= 0.005 ? pool : null) || delayed || pool || null;
 }
 
+let lastVoteCheck = 0;
+async function validatorStatus(){
+  if ($("view-stake").hidden || Date.now()-lastVoteCheck < 45000) return;
+  lastVoteCheck=Date.now();
+  const container=$("stValidator"),status=container.querySelector("span");
+  let text="Vote status unavailable. Check the node before staking.";
+  let warning=false;
+  try {
+    const res=await fetch("/api/validator",{signal:AbortSignal.timeout(7000),credentials:"omit"});
+    const data=res.ok?await res.json():null;
+    if(data?.delinquent===true){
+      text="Mainnet reports the validator as delinquent. Check its status before staking.";
+      warning=true;
+    }else if(data?.delinquent===false && Number.isSafeInteger(data.lastVote) && data.lastVote>0){
+      text="Last validator vote at slot "+data.lastVote.toLocaleString("en-US");
+    }
+  } catch {}
+  container.classList.toggle("issue",warning);
+  status.textContent=text;
+}
+
 function renderStake() {
+  validatorStatus();
   if (!$("view-stake")) return;
   const solUsd = tokens.info(SOL).usd;
   const rate = stakePool ? sp.rate(stakePool) : null;
@@ -1737,7 +1770,7 @@ const io = {
 };
 const external=createJupiter(renderSwap);
 const markets=setupMarkets({api:API,connection:()=>connection,pools:()=>[...next.state.pools,...pools],store,
-  ready:()=>loadedOnce,nativeInfo,onMarket(href){history.pushState(null,"",href); showView();}});
+  ready:()=>loadedOnce||readError,nativeInfo,onMarket(href){history.pushState(null,"",href); showView();}});
 const modern=setupV2(io);
 const pad=modern ? launchpad(io,modern) : null;
 

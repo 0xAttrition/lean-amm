@@ -20,7 +20,7 @@ const header = index.slice(0, index.indexOf('  <!-- ==='))
   .replace(/<button class="iconbtn" id="settings".*?<\/button>/, "")
   .replace(/<button class="connect".*?<\/button>/, '<a class="connect" href="/#swap">Open app</a>')
   .replace(/href="#(swap|pools|stake|launch|pairs)"/g, 'href="/#$1"');
-const footer = index.slice(index.indexOf("<footer>"), index.indexOf("<!-- dialogs -->"));
+const footer = index.slice(index.indexOf("<footer "), index.indexOf("<!-- dialogs -->"));
 const guideHero = {
   docs: ["AMM guide", "Learn how swaps, liquidity and staking work. Try a trade with example numbers, then check the details before signing."],
   agents: ["Build with Lean AMM", "Find pools, quote trades and build unsigned swaps using the Model Context Protocol."]
@@ -80,7 +80,11 @@ stake = stake.replaceAll('href="/docs', 'href="https://amm.leanclient.app/docs')
 await writeFile("dist/stake.html", stake);
 const front = stake.replace('href="https://amm.leanclient.app/docs" data-view="docs"', 'href="/docs" data-view="docs"')
   .replace('<html lang="en"', '<html data-client="true" lang="en"')
-  .replace('href="https://amm.leanclient.app/docs">Docs</a>', 'href="/docs">Docs</a>');
+  .replace('href="#swap" aria-label="Lean AMM home"', 'href="/" aria-label="Lean Client home"')
+  .replace('>Lean AMM</span>', '>Lean Client</span>')
+  .replace('<title>Swap · Lean AMM</title>', '<title>Lean Client · Swap on Solana</title>')
+  .replace('property="og:title" content="Lean AMM"', 'property="og:title" content="Lean Client · Swap on Solana"')
+  .replaceAll('href="https://leanclient.app/', 'href="/');
 await writeFile("dist/front.html", front);
 for (const page of ["docs", "agents"]) await writeFile(`dist/${page}.html`, await guide(page));
 await bundle("src/guide.js", "dist/guide.js");

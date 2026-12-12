@@ -68,6 +68,7 @@ try {
    }
    if(path==="/api/jupiter" && req.method()==="POST" && Object.keys(req.postDataJSON()).sort().join() === "amount,inputMint,outputMint,slippageBps") return route.fulfill({status:404,json:{}});
    if(req.method()!=="GET"){writes++;return route.abort()}
+   if(path==="/api/validator")return json({delinquent:true});
    if(path==="/backend/pools"){requests++;return outage?json({},503):json(payload);}
    if(path==="/backend/chart")return json({
      pool:url.searchParams.get("pool"),interval:Number(url.searchParams.get("interval")),
@@ -188,8 +189,22 @@ try {
    assert.match(await page.locator("#v2-agents").textContent(), /previewShare/);
    await fits();
  }
- stage="stake alias";await page.goto(base+"/stake");await visible("#view-stake");
+ stage="stake alias";await page.goto(base+"/stake");await visible("#view-stake");await visible("#stValidator.issue");
  assert(await page.evaluate(()=>getComputedStyle(document.querySelector(".nav")).position==="sticky"));
+ await fits();
+ stage="home and pool navigation";
+ await page.goto(base+"/front.html");
+ await visible("#lcRows .lc-entry");
+ await fits();
+ await page.locator("#lcSort [data-by=createdAt]").click();
+ assert.equal(await page.locator("#lcSort [data-by=createdAt]").getAttribute("aria-pressed"),"true");
+ await page.locator(".tabs [data-view=pools]").click();
+ await page.locator("#poolVersion").selectOption("2");
+ await visible("#poolList [data-clear]");
+ await page.locator("#poolList [data-clear]").click();
+ await visible(".lc-pool-link");
+ await page.locator(".lc-pool-link").first().click();
+ await visible("#view-token");
  await fits();
  stage="market navigation";
  await page.goto(base+"/front.html#pairs");

@@ -45,6 +45,15 @@
   <section class="view" id="view-swap" aria-labelledby="swapTitle">
     <div class="swap-wrap">
       <div class="scene">
+        <div class="lc-hero">
+        <div class="lc-overline"><svg width="26" height="16" viewBox="0 0 26 16" fill="currentColor" aria-hidden="true"><path d="M0 6h3V3h3V0h4v3h3v3h3v3h3V6h3V3h4v4h-3v3h-3v3h-4v-2h-3V8h-3V5H7v3H4v3H0z"/></svg> Lean AMM</div>
+        <h1>Trade on Solana.</h1>
+        <p>Compare quotes across Lean pools and Jupiter. Check your route and minimum received before signing.</p>
+        <div class="lc-links">
+          <a href="#pairs">Explore pairs <span aria-hidden="true">→</span></a>
+          <a href="#launch">Launch a token <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
       <div class="card swap" id="swapCard">
         <div class="swap-head">
           <h1 id="swapTitle">Swap</h1>
@@ -88,6 +97,58 @@
         <div class="feed-head"><h2>On the launchpad</h2><a href="#launch">All launches →</a></div>
         <div class="feed" id="stripFeed"></div>
       </div>
+      <section class="lc-markets" aria-labelledby="lc-title" id="lcMarkets">
+        <div class="lc-titlebar">
+          <h2 id="lc-title">Markets</h2>
+          <div class="mk-chips small" role="group" aria-label="Market highlights" id="lcSort">
+            <button data-by="volume" aria-pressed="true">Top volume</button>
+            <button data-by="createdAt" aria-pressed="false">Newest</button>
+          </div>
+          <a class="lc-all" href="#pairs">All pairs <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="card lc-list">
+          <div class="lc-columns" aria-hidden="true"><span>Pair</span><span>Recent price</span><span>Price</span><span>24h change</span><span>24h volume</span><span>Liquidity</span><span></span></div>
+          <div id="lcRows"><div class="lc-load" role="status">Reading market data…</div></div>
+        </div>
+        <p class="lc-caption">Estimates in USD. ≥ marks a lower bound. Check the mint before trading.</p>
+      </section>
+      <section class="lc-guide" aria-labelledby="lc-more">
+        <div class="lc-titlebar"><h2 id="lc-more">Explore Lean Client</h2><a class="lc-all" href="https://leanclient.app/docs">Project docs <span aria-hidden="true">→</span></a></div>
+        <div class="lc-features">
+          <a href="#launch">
+            <svg aria-hidden="true" width="44" height="40" viewBox="0 0 44 40" shape-rendering="crispEdges">
+              <path fill="#a4cbff" d="M0 34h6v-2h12v2h8v-2h12v2h6v2h-6v-2h-8v4H14v-2H0z"/>
+              <path fill="#2748ed" d="M4 24h36v4h-4v4H10v-2H6v-2H4zM20 2h2v24h-2z"/>
+              <path fill="#82b3ff" d="M18 8v14H6v-4h4v-4h4v-4h2V8zM24 10h2v2h2v2h2v4h4v4H24z"/>
+              <path fill="#ffb32d" d="M22 2h10v2h4v2H22zM4 24h36v2H4z"/>
+            </svg>
+            <h3>Launch a token <span aria-hidden="true">↗</span></h3>
+            <p>Choose a quote token and curve, or plan a presale with a funding goal.</p>
+          </a>
+          <a href="#stake">
+            <svg aria-hidden="true" viewBox="0 0 44 40" width="44" height="40" shape-rendering="crispEdges">
+              <path fill="#ffbf35" d="M18 4h12v2h4v4h2v10h-2v4h-4v2H18v-2h-4v-4h-2V10h2V6h4z"/>
+              <path fill="#ffe293" d="M18 6h12v2h-8v2h-4v4h-4v-4h2V8h2z"/>
+              <path fill="#3158ec" d="M0 20h6v2h8v-2h8v2h8v-2h8v2h6v4h-6v-2h-8v2h-8v-2h-8v2H6v-2H0zm4 12h8v2h8v-2h10v2h10v2H28v-2h-6v2H10v-2H4z"/>
+              <path fill="#76abff" d="M6 28h8v-2h8v2h8v-2h8v4h-6v2h-8v-2H14v2H6z"/>
+            </svg>
+            <h3>Stake SOL <span aria-hidden="true">↗</span></h3>
+            <p>Stake with the Lean validator, receive lSOL and track the exchange rate.</p>
+          </a>
+          <a href="https://leanclient.app/docs#proofs">
+            <svg aria-hidden="true" viewBox="0 0 44 40" width="44" height="40" shape-rendering="crispEdges">
+              <path fill="#8abaff" d="M4 6h28v4h6v24H26v2H16v-2H4z"/>
+              <path fill="#2951f7" d="M2 8h4v22h12v2h6v-2h12V8h4v26H26v2H16v-2H2z"/>
+              <path fill="#d9ebff" d="M6 4h10v2h4v24h-2v-2H6zm16 2h4V4h10v24H24v2h-2z"/>
+              <path fill="#2e57f4" d="M8 10h8v2H8zm0 6h8v2H8zm0 6h6v2H8z"/>
+              <path fill="#008664" d="M24 14h2v2h2v2h2v-4h2v-4h4v4h-2v4h-2v4h-6v-2h-2z"/>
+              <path fill="#ffac19" d="M12 4h4v10l-2-2-2 2z"/>
+            </svg>
+            <h3>Check a proof <span aria-hidden="true">↗</span></h3>
+            <p>Find the program, match its deployed bytes and see what each theorem covers.</p>
+          </a>
+        </div>
+      </section>
       <div class="trust">
         <a href="/docs#swaps">How swaps work</a>
         <a id="trustVerify" href="#" target="_blank" rel="noopener">Build on Solscan ↗</a>
@@ -190,7 +251,11 @@
     <div class="launch">
       <div class="explain">
         <h2>Stake SOL</h2>
-        <p>Get lSOL when you stake with the Lean validator. You can hold it, trade it or use it in a pool. Rewards depend on the validator voting each epoch.</p>
+        <p>Stake with the Lean validator and receive lSOL. Hold it, swap it or add liquidity. Rewards depend on the validator voting each epoch.</p>
+        <div class="stats">
+          <div class="stat"><span class="tag">1 lSOL</span><b id="stRate">–</b></div>
+          <div class="stat"><span class="tag">total staked</span><b id="stTotal">–</b></div>
+        </div>
         <details class="peg" id="stPeg" open>
           <summary>How to get SOL back</summary>
           <p id="stBacking"></p>
@@ -201,16 +266,14 @@
           </ol>
           <a href="/docs#lsol">Read the staking guide →</a>
         </details>
-        <div class="stats">
-          <div class="stat"><span class="tag">1 lSOL</span><b id="stRate">–</b></div>
-          <div class="stat"><span class="tag">total staked</span><b id="stTotal">–</b></div>
-        </div>
         <div class="card panel" style="color:var(--ink)">
+          <div class="lc-titlebar"><h3>Stake pool details</h3><a class="lc-all" href="https://leanclient.app/node#node">Node <span aria-hidden="true">↗</span></a></div>
           <div class="facts" style="padding:0" id="stFacts"></div>
         </div>
       </div>
       <div class="card swap" style="max-width:none">
         <div class="tabs2" role="tablist"><button type="button" role="tab" id="stTabIn" aria-selected="true">Stake</button><button type="button" role="tab" id="stTabOut" aria-selected="false">Unstake</button></div>
+        <div class="lc-validator" id="stValidator"><span role="status">Checking validator votes…</span><a href="https://leanclient.app/node#node">View node ↗</a></div>
         <div class="box" style="margin-top:12px">
           <div class="row"><label for="stIn" id="stInLab">You stake</label><span class="sub bal num" id="stBal"></span></div>
           <div class="row"><input class="amt" id="stIn" inputmode="decimal" autocomplete="off" placeholder="0"><span class="tok" id="stInTok" style="cursor:default"></span></div>
@@ -237,12 +300,12 @@
   <!-- ======================= launch ======================= -->
   <section class="view" id="view-launch" hidden>
     <div class="feed-head">
-      <div><h2>Launchpad</h2><p>Choose how your token reaches its first buyers.</p></div>
+      <div><h2>Launchpad</h2><p>Start trading immediately or raise SOL in a presale.</p></div>
     </div>
     <div class="launch-paths" aria-label="Launch options">
       <button type="button" class="launch-path" id="newToken">
         <span class="path-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 20V4m0 16h16M7 16c7 0 11-4 11-12m-4 4 4-4 3 4"/></svg></span>
-        <span class="path-title">Launch now</span>
+        <span class="path-title">Standard launch</span>
         <span class="path-copy" id="standardCopy">Create a token and start trading against lSOL. The current v1 curve uses your token supply with no initial lSOL deposit.</span>
         <span class="path-action">Start a launch →</span>
       </button>
@@ -313,7 +376,7 @@
   <!-- ======================= pools ======================= -->
   <section class="view" id="view-pools" hidden>
     <div class="vhead">
-      <div><h2>Liquidity pools</h2><p>Find a pair, trade or earn pool fees by providing liquidity. <a href="/docs#liquidity">How it works →</a></p></div>
+      <div><h2>Liquidity pools</h2><p>Compare pools and manage your positions. <a href="/docs#liquidity">How it works →</a></p></div>
       <div class="stats">
         <div class="stat"><span class="tag">pools</span><b id="statPools">–</b></div>
         <div class="stat"><span class="tag" title="Only verified tokens with a known dollar price count toward this estimate">priced liquidity</span><b id="statTvl">–</b></div>
@@ -321,7 +384,10 @@
       </div>
     </div>
     <div class="toolbar">
-      <input class="search" id="poolSearch" type="search" placeholder="Search by token, symbol or address" aria-label="Search pools">
+      <input class="search" id="poolSearch" type="search" placeholder="Token or address" aria-label="Search pools">
+      <select id="poolVersion" aria-label="Pool version">
+        <option value="">All versions</option><option value="2">Lean v2</option><option value="1">Lean v1</option>
+      </select>
       <div class="seg" role="group" aria-label="Which pools">
         <button type="button" id="fAll" aria-pressed="true">All</button>
         <button type="button" id="fMine" aria-pressed="false">My positions</button>
@@ -372,18 +438,35 @@
   </section>
 </main>
 
-<footer>
+<footer class="lc-foot">
   <div class="wrap">
-    <div class="footer-title"><img src="logo.svg" width="24" height="24" alt="">Lean AMM <span>Solana mainnet</span></div>
-    <nav aria-label="More">
-      <a href="/docs">Docs</a>
-      <a href="/agents">Agents</a>
-      <a id="footProgram" href="https://solscan.io/account/AMXwyCL9aEBrbEWdMEi1ro89VCwPhNrQPdeRkGCf9n8E" target="_blank" rel="noopener">Program ↗</a>
-      <a id="footSource" href="https://github.com/Lean-Client/lean-amm" target="_blank" rel="noopener">GitHub ↗</a>
-      <a href="https://launch.leanclient.app/">Launch</a>
-      <a href="https://proofs.leanclient.app/">Proofs</a>
+    <div class="lc-intro">
+      <a class="lc-mark" href="https://leanclient.app/"><img src="logo.svg" width="31" height="31" alt="">Lean Client</a>
+      <p>Open-source Solana software built with Lean.</p>
+    </div>
+    <nav aria-label="Products">
+      <strong>Products</strong>
+      <a href="https://leanclient.app/#swap">Swap</a>
+      <a href="https://leanclient.app/pairs">New pairs</a>
+      <a href="https://leanclient.app/#launch">Launchpad</a>
+      <a href="https://launch.leanclient.app/">Presales ↗</a>
+      <a href="https://leanclient.app/#stake">Stake SOL</a>
+    </nav>
+    <nav aria-label="Developers">
+      <strong>Developers</strong>
       <a href="https://leanclient.app/docs">Project docs</a>
-      <a href="https://leanclient.app/node#node">Validator</a>
+      <a href="https://amm.leanclient.app/docs">AMM guide</a>
+      <a href="https://amm.leanclient.app/agents">Agent tools</a>
+      <a id="footSource" href="https://github.com/Lean-Client/lean-amm" target="_blank" rel="noopener">AMM source ↗</a>
+      <a href="https://github.com/Lean-Client">GitHub ↗</a>
+    </nav>
+    <nav aria-label="Verification">
+      <strong>Verification</strong>
+      <a href="https://proofs.leanclient.app/">Program proofs ↗</a>
+      <a href="https://leanclient.app/verify">Verify a build</a>
+      <a href="https://leanclient.app/node#node">Public node</a>
+      <a id="footProgram" href="https://solscan.io/account/AMXwyCL9aEBrbEWdMEi1ro89VCwPhNrQPdeRkGCf9n8E" target="_blank" rel="noopener">Program ↗</a>
+      <a href="https://leanclient.app/programs">Executor profile</a>
     </nav>
   </div>
 </footer>
