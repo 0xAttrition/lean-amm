@@ -1,4 +1,4 @@
-# Publishes verify/Dockerfile as ghcr.io/midtermdev/lean-amm-verify, the image in which solana-verify
+# Publishes verify/Dockerfile as ghcr.io/lean-client/lean-amm-verify, the image in which solana-verify
 # builds Lean AMM (the "verified" mark on Solscan and the Solana Explorer). The digest it prints is what
 # a verification names.
 name: verify-image
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - run: |
-          image=ghcr.io/midtermdev/lean-amm-verify:lean-4.36.0
+          image=ghcr.io/lean-client/lean-amm-verify:lean-4.36.0
           docker build -t "$image" verify
           docker push "$image"
           echo "$(docker inspect --format '{{index .RepoDigests 0}}' "$image")" | tee -a "$GITHUB_STEP_SUMMARY"

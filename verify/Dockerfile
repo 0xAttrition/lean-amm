@@ -16,6 +16,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 COPY --from=lean /opt/lean /opt/lean
 COPY bin/ /usr/local/bin/
 ENV PATH=/opt/lean/bin:$PATH
-LABEL org.opencontainers.image.source=https://github.com/MidTermDev/lean-amm
+LABEL org.opencontainers.image.source=https://github.com/Lean-Client/lean-amm
 LABEL org.opencontainers.image.description="Builds Lean AMM for solana-verify"
 WORKDIR /build
