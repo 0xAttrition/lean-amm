@@ -85,6 +85,18 @@ const connection = {
     return {value:{err:null,accounts:[{lamports:balance},null,tokenAccount(receipt)]}};
   },
 };
+const closed={lamports:0,space:0,owner:"11111111111111111111111111111111",executable:false,data:["","base64"]};
+const closeResult=(row,extra=0)=>({...connection,simulateTransaction:async (...args)=>{
+  const result=await connection.simulateTransaction(...args);
+  result.value.accounts[1]=row;
+  result.value.accounts[0].lamports+=extra;
+  return result;
+}});
+await buildJupiter(closeResult(closed),payer,q,20000);
+for(const edit of [{space:1},{owner:from},{executable:true},{lamports:1},{data:["AA==","base64"]},{data:["","json"]}]){
+  await assert.rejects(buildJupiter(closeResult({...closed,...edit}),payer,q,20000));
+}
+await assert.rejects(buildJupiter(closeResult(closed,-1),payer,q,20000));
 const built=await buildJupiter(connection,payer,q,20000);
 assert.equal(built.tx,simulated);
 const bytes = tx => Buffer.from(tx.serialize()).toString("base64");
@@ -139,17 +151,17 @@ await assert.rejects(buildJupiter({...connection,getGenesisHash:async()=>"other"
 
 const fetchOriginal = globalThis.fetch;
 try {
-  let calls=0;
+  let calls=0, dexes;
   globalThis.fetch=async (url,opts)=>{
     calls++;
-    const u=new URL(url);
+    const u=new URL(url);dexes=u.searchParams.get("dexes");
     assert.equal(u.origin+u.pathname,"https://api.jup.ag/swap/v2/build");
     assert.equal(u.searchParams.get("taker"),key(PLACEHOLDER));
     assert.equal(opts.redirect,"error");
     return Response.json({...raw,transactionVersion:0,swapMode:"ExactIn",otherInstructions:[],
       addressesByLookupTableAddress:{},setupInstructions:[{data:"ignored"}]});
   };
-  const post=async body => handler({method:"POST",headers:{"content-type":"application/json"},body},
+  const post=async (body,query) => handler({query,method:"POST",headers:{"content-type":"application/json"},body},
     {setHeader(){},status(code){this.code=code;return this},json(value){return [this.code,value]}});
   const body={inputMint:from,outputMint:to,amount:String(amount),slippageBps:slip};
   for (const change of [{amount:"0"},{amount:"-1"},{amount:"18446744073709551616"},{outputMint:from},
@@ -157,6 +169,9 @@ try {
     assert.equal((await post({...body,...change}))[0],400);
   assert.equal(calls,0);
   assert.deepEqual(await post(body),[200,raw]);
+  assert.equal((await post(body,{venue:"custom"}))[0],400);
+  assert.deepEqual(await post(body,{venue:"damm"}),[200,raw]);
+  assert.equal(dexes,"Meteora DAMM v2");
   globalThis.fetch=async()=>{throw Error("upstream details");};
   assert.deepEqual(await post(body),[502,{error:"Quote unavailable"}]);
 
@@ -181,6 +196,18 @@ try {
   await wait(450);
   assert.equal(routes.read(query).route.out,out);
   assert.equal(routes.read({...query,enabled:false}).status,"idle");
+  routes.reset();
+  const attempts=[];
+  globalThis.fetch=async url=>{
+    attempts.push(url);
+    return Response.json(url.endsWith("?venue=damm")?raw:{...raw,routePlan:[{swapInfo:{label:"Whirlpool"}}]});
+  };
+  routes.read(query);
+  await wait(10);
+  routes.read(query);
+  await wait(500);
+  assert.equal(routes.read(query).route.label,"Meteora DAMM v2");
+  assert.deepEqual(attempts,["/api/jupiter","/api/jupiter?venue=damm"]);
   routes.reset();
 } finally { globalThis.fetch=fetchOriginal; }
 

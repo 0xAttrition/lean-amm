@@ -86,17 +86,30 @@ export function createJupiter(render) {
     const started = Date.now();
     const timeout = setTimeout(() => controller.abort(),6500);
     try {
-      const reply = await fetch("/api/jupiter", {
+      const get = suffix => fetch("/api/jupiter"+suffix, {
         method:"POST", signal:controller.signal, redirect:"error", cache:"no-store",
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify({inputMint:from,outputMint:to,amount:String(amount),slippageBps:slip}),
       });
+      const reply = await get("");
       if (reply.status === 404) state.status = "none";
       else {
         check(reply.ok);
         const raw = await reply.json();
         if (state !== active) return;
-        state.route = jupiterRoute(raw,state,pair.meta,started);
+        try {
+          state.route = jupiterRoute(raw,state,pair.meta,started);
+        } catch (error) {
+          // Some multi-hop quotes include a legacy venue layout. Never
+          // execute one we cannot verify. Request one constrained alternate.
+          if(!Array.isArray(raw.routePlan) || !raw.routePlan.some(s=>s?.swapInfo?.label!=="Meteora DAMM v2"))throw error;
+          const fallback=await get("?venue=damm");
+          check(fallback.ok);
+          const direct=await fallback.json();
+          if(state!==active)return;
+          check(direct.routePlan?.every(s=>s.swapInfo.label==="Meteora DAMM v2"));
+          state.route=jupiterRoute(direct,state,pair.meta,started);
+        }
         state.status = "ready";
       }
     } catch { state.status = "unavailable"; }
@@ -157,6 +170,14 @@ function bindPayer(payer, {ix,info}, min) {
   return new TransactionInstruction({programId:ix.programId,keys,data});
 }
 
+// Simulation providers return either null or an empty system account
+// after CloseAccount. Neither may retain lamports, data or a token owner.
+function isClosed(row) {
+  return row===null || (row?.lamports===0 && row.owner===PublicKey.default.toBase58() &&
+    row.executable===false && (row.space===undefined || row.space===0) &&
+    Array.isArray(row.data) && row.data.length===2 && row.data[0]==="" && row.data[1]==="base64");
+}
+
 function balance(row, side, payer) {
   if (!row) return 0n;
   const data = Array.isArray(row.data) ? Buffer.from(row.data[0],"base64") : Buffer.from(row.data);
@@ -209,8 +230,8 @@ export async function buildJupiter(connection,payer,q,priority) {
   // Closing WSOL returns its previous lamports, including rent.
   const closed = nativeIn ? rows[3] : nativeOut ? rows[4] : null;
   const native = delta + fee + rent - BigInt(closed?.lamports || 0);
-  check(nativeIn ? !paid && native === -q.amount : beforeIn - balance(paid,input,payer) === q.amount);
-  check(nativeOut ? !received && native >= q.min : balance(received,output,payer) - beforeOut >= q.min);
+  check(nativeIn ? isClosed(paid) && native === -q.amount : beforeIn - balance(paid,input,payer) === q.amount);
+  check(nativeOut ? isClosed(received) && native >= q.min : balance(received,output,payer) - beforeOut >= q.min);
   if (!nativeIn && !nativeOut) check(native === 0n);
   valid();
   return { tx, signers:[], beforeSign:valid };
