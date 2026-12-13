@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 export async function checkAgentGuide(page, base, v2) {
   const original = page.viewportSize();
   await page.goto(base + "/agents");
-  const clipboard = async selector => {
-    await page.locator(selector).click();
+  const clipboard = async (selector, index = 0) => {
+    await page.locator(selector).nth(index).click();
     return page.evaluate(() => navigator.clipboard.readText());
   };
   const active = async id => {
@@ -30,7 +30,9 @@ export async function checkAgentGuide(page, base, v2) {
     const root = "#" + id + " ", endpoint = id === "lean" ? "https://leanclient.app/mcp" : "https://" + id + ".leanclient.app/mcp";
     assert.equal(new URL(page.url()).hash, "#" + id);
     assert.equal(await clipboard(root + ".agent-url button"), endpoint);
-    assert.equal(await clipboard(root + ".codeframe button"), "codex mcp add " + (id === "lean" ? "lean" : "lean-" + id) + " --url " + endpoint);
+    const key = id === "lean" ? "lean" : "lean-" + id;
+    assert.equal(await clipboard(root + ".codeframe button", 0), "codex mcp add " + key + " --url " + endpoint);
+    assert.equal(await clipboard(root + ".codeframe button", 1), "claude mcp add --transport http " + key + " " + endpoint);
     assert.equal(await clipboard(root + ".agent-try button"), await page.textContent("#" + id + "-prompt"));
     await page.locator(root + "summary").click();
     for (const width of [320, 375, 390, 768, 820, 1024, 1440]) await fits(width);

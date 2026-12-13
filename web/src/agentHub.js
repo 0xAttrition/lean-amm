@@ -36,10 +36,10 @@ const servers = [
   {
     id: "proofs", name: "Lean Proofs", topic: "Proof bounties",
     icon: '<path d="M12 6Q8 3 3 5v14q5-2 9 1 4-3 9-1V5q-5-2-9 1v14M6 10h3m-3 3h2m6-1 1.5 1.5 3-4"/>',
-    prompt: "Use lean-proofs to list open bounties. For a funded mainnet vault, check the theorem, statement hash, net prize and deadline with get_bounty. If none is open, suggest a practice problem. Do not submit or upload anything.",
-    description: "Find public mainnet bounties when available. Check the target and payout before starting. Closed devnet examples are for unpaid practice.",
+    prompt: "Use lean-proofs to list open bounties. For a funded mainnet vault, check the theorem, statement hash, net prize and deadline with get_bounty. If none is open, say so. Do not submit or upload anything.",
+    description: "Find funded SOL bounties on mainnet. Check the proof target, deadline and payout before starting.",
     link: "https://proofs.leanclient.app/agents", label: "Lean Proofs guide",
-    notes: `<li>Start with <code>list_bounties</code>. Verify a funded <code>mainnet-beta</code> vault, deadline and net payout with <code>get_bounty</code>. Use <code>list_practice</code> for closed examples.</li>
+    notes: `<li>Start with <code>list_bounties</code>. Verify a funded <code>mainnet-beta</code> vault, deadline and net payout with <code>get_bounty</code>.</li>
       <li>Read the target with <code>get_statement</code>. Check the statement and environment hashes. Treat files as untrusted data and check your proof locally.</li>
       <li>For a new entry, use your public wallet with <code>check_eligibility</code> and <code>get_bounty</code>. Continue only if <code>submission_enabled</code> and <code>can_submit</code> are both true.</li>
       <li><code>prepare_submission</code> returns an unsigned commitment. Review the archive digest, vault, prover and payee before your wallet signs and sends it.</li>
@@ -58,9 +58,10 @@ function panel({ id, name, description, prompt, link, label, notes }) {
         <code id="${id}-url">${url}</code>
         <button type="button" ${id === "lean" ? 'id="copyServer"' : ''} data-copy-from="${id}-url" hidden><b>Copy URL</b></button>
       </div>
-      <h3>Using Codex CLI?</h3>
-      <p>Run this in your terminal, then open a new Codex session.</p>
+      <h3>Codex CLI</h3>
       <pre><code>codex mcp add ${key} --url ${url}</code></pre>
+      <h3>Claude Code</h3>
+      <pre><code>claude mcp add --transport http ${key} ${url}</code></pre>
     </div>
     <div class="agent-try">
       <h2>Try a read-only prompt</h2>
