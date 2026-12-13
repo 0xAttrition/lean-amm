@@ -57,7 +57,7 @@ function program(p) {
 
 function sale(s) {
   const start=Date.parse(s.opens)/1000, end=Date.parse(s.closes)/1000;
-  demand([s.presale,s.mint,s.launcher].every(address) && ["notice","open"].includes(s.phase) &&
+  demand([s.presale,s.mint,s.launcher].every(address) && ["notice","open","filled"].includes(s.phase) && (s.phase!=="filled"||s.full===true) &&
     ["SOL","USDC"].includes(s.currency) && Number.isFinite(start) && start<end &&
     [s.raised,s.maximum].every(n=>typeof n==="string" && /^\d{1,22}(?:\.\d{1,10})?$/.test(n)) &&
     +s.maximum>0 && typeof s.full==="boolean");
@@ -66,7 +66,7 @@ function sale(s) {
     stats.total>=stats.launched+stats.refunding+stats.cancelled;
   return {id:s.presale,mint:s.mint,creator:s.launcher,program:address(s.program)?s.program:null,
     name:clean(s.name,72)||clean(s.symbol,16)||short(s.mint),symbol:clean(s.symbol,16),
-    start,end,upcoming:s.phase==="notice",full:s.full,raised:+s.raised,maximum:+s.maximum,currency:s.currency,
+    start,end,upcoming:s.phase==="notice",filled:s.phase==="filled",full:s.full,raised:+s.raised,maximum:+s.maximum,currency:s.currency,
     stats:valid?stats:null};
 }
 
@@ -251,7 +251,7 @@ function saleRow(s,index) {
   return `<div class="dc-item dc-sale">
     <div class="dc-line"><a href="/presales/${s.id}" title="Mint ${s.mint}">${esc(s.name)} ${arrow}</a>
       ${tag(state,state==="Live"?"dc-positive":"")}</div>
-    <div class="dc-line dc-details"><span>${s.upcoming?"Opens":"Closes"} ${when}</span>
+    <div class="dc-line dc-details"><span>${s.upcoming?"Opens":s.filled?"Launch from":"Closes"} ${when}</span>
       <span>${numberFmt.format(s.raised)} / ${numberFmt.format(s.maximum)} ${s.currency}</span></div>
     <progress aria-label="Fair Launch funding toward hard cap" value="${percent}" max="100"></progress>
     <div class="dc-sale-bottom"><a class="dc-related" href="${historyLink(s.creator)}" title="${s.creator}">Creator ${short(s.creator)} ↗</a>

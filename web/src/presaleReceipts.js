@@ -1,5 +1,5 @@
 import {PublicKey, SYSVAR_CLOCK_PUBKEY as clock, VersionedTransaction} from "@solana/web3.js";
-import {releases, saleAuthority, ownToken, receiptMessage} from "./presaleWire.js";
+import {USDC, spl, releases, saleAuthority, ownToken, receiptMessage} from "./presaleWire.js";
 
 const loader=new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");
 const mainnet="5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
@@ -26,16 +26,19 @@ export function presale(account,program,sale,time) {
   const d=data(account,program,744,0x3148434e55414c4cn);
   const [authority,bump]=saleAuthority(sale,program);
   const limit=BigInt(d.readUInt32LE(356))+(BigInt(d.readUInt32LE(372))<<32n);
-  check(release&&release.venue===d[10]&&release.capped===!!limit&&bump===d[8]&&d[9]===0&&
-        [1,2,3].includes(d[11])&&d[13]===9&&d[12]<=18&&d[600]<=1);
+  const usdc=d[9]===1;
+  const quoteVault=usdc?ownToken(authority,USDC,spl):null;
+  check(!usdc||release?.scheduled&&pk(d,80).equals(quoteVault));
+  check(release&&release.venue===d[10]&&release.capped===!!limit&&bump===d[8]&&d[9]<=1&&
+        [1,2,3].includes(d[11])&&d[13]===(usdc?6:9)&&d[12]<=18&&d[600]<=1);
   const start=word(d,184),end=word(d,192),deadline=word(d,200),soft=word(d,208),hard=word(d,216);
   const sold=word(d,224),raised=word(d,256),used=word(d,272);
   check(end>start&&deadline>=end&&hard>=soft&&soft>0n&&sold>0n);
   if(d[11]===2)check(raised>=soft&&used===(raised>hard?hard:raised));
   const phase=d[11]===2?"claim":d[11]===3?"cancelled":time<start?"upcoming":
-    time<end&&!(d[600]&&raised>=hard)?"open":(time>=end&&raised<soft)||time>=deadline?"refund":"finalize";
+    time<end&&!(d[600]&&raised>=hard)?"open":time<end&&release.scheduled?"filled":(time>=end&&raised<soft)||time>=deadline?"refund":"finalize";
   return {sale,program,authority,owner:pk(d,112),mint:pk(d,16),vault:pk(d,48),decimals:d[12],
-    phase,limit,sold,raised,used};
+    phase,limit,sold,raised,used,usdc,quoteVault};
 }
 export async function position(account,receipt,row,owner) {
   const {amount,sale}=contribution(account,row.program,owner);
@@ -104,7 +107,7 @@ export async function payment(c,owner,r,current) {
   const [p,d,s,a,ma,va,time]=await c.getMultipleAccountsInfo([program,pd,sale,receipt,mint,vault,clock],"finalized");
   await checkRelease(program,pd,p,d);
   const fresh=await position(a,receipt,presale(s,program,sale,now(time)),owner);
-  check(current()&&fresh.mint.equals(mint)&&fresh.vault.equals(vault)&&fresh.phase===r.phase&&fresh.amount===r.amount&&
+  check(current()&&fresh.mint.equals(mint)&&fresh.vault.equals(vault)&&fresh.phase===r.phase&&fresh.usdc===r.usdc&&fresh.amount===r.amount&&
     fresh.tokens===r.tokens&&fresh.back===r.back&&fresh.decimals===r.decimals);
   const kind=r.phase==="claim"?"claim":"refund",token=ma?.owner;
   let create=false;
@@ -116,8 +119,14 @@ export async function payment(c,owner,r,current) {
     create=to===null;
     if(!create)check(to.owner.equals(token)&&!to.executable&&to.data.length>=165&&pk(to.data,0).equals(mint)&&pk(to.data,32).equals(owner));
   }
+  if(fresh.usdc){
+    const [source,to]=await c.getMultipleAccountsInfo([fresh.quoteVault,ownToken(owner,USDC,spl)],"finalized");
+    const valid=(a,wallet)=>a&&!a.executable&&a.owner.equals(spl)&&a.data.length===165&&
+      a.data[108]===1&&pk(a.data,0).equals(USDC)&&pk(a.data,32).equals(wallet);
+    check(valid(source,fresh.authority)&&word(source.data,64)>=fresh.back&&(to===null||valid(to,owner)));
+  }
   const {blockhash}=await c.getLatestBlockhash("confirmed");
-  const tx=new VersionedTransaction(receiptMessage({owner,sale,receipt,program,kind,token,mint,vault,create},blockhash));
+  const tx=new VersionedTransaction(receiptMessage({owner,sale,receipt,program,kind,token,mint,vault,create,usdc:fresh.usdc},blockhash));
   const {value}=await c.simulateTransaction(tx,{commitment:"confirmed",sigVerify:false,replaceRecentBlockhash:true});
   check(current()&&value?.err===null);
   const ensureCurrent=()=>check(current());

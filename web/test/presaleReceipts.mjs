@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
 import {PublicKey,VersionedTransaction} from "@solana/web3.js";
-import {releases,receiptPacket,receiptMessage,receiptScan,receiptSimulation,saleAuthority,ownToken} from "../src/presaleWire.js";
+import {USDC,releases,receiptPacket,receiptMessage,receiptScan,receiptSimulation,saleAuthority,ownToken} from "../src/presaleWire.js";
 import {payment,presale,position,readPresales} from "../src/presaleReceipts.js";
 import {proofTotals} from "../src/portfolioExtras.js";
 import {TOKEN,TOKEN_2022} from "../src/amm.js";
@@ -33,7 +33,7 @@ async function fixture(address,state=2) {
 }
 
 test("only fixed mainnet programs and wallet account filters",()=>{
-  assert.equal(releases.size,6);
+  assert.equal(releases.size,12);
   for(const address of releases.keys()){
     const params=[address,{encoding:"base64",commitment:"finalized",filters:[{dataSize:80},{memcmp:{offset:40,bytes:String(owner),encoding:"base58"}}]}];
     assert(receiptScan(params));assert(!receiptScan([String(key(2)),params[1]]));
@@ -90,9 +90,9 @@ test("a wallet read preserves partial results without mixing sales and receipts"
   await assert.rejects(readPresales({...c,getGenesisHash:()=>"wrong"},owner,new AbortController().signal));
 });
 test("only a frozen, byte-identical release can simulate a receipt, with no signing", {skip:!process.env.LEAN_LAUNCH_BUILDS},async()=>{
-  for(const [address,pin] of releases)for(const state of [1,2]){
+  for(const [address,pin] of releases)for(const state of [1,2])for(const usdc of pin.scheduled?[false,true]:[false]){
     const {program,la,rc,id,auth}=await fixture(address,state);
-    const filename="lean_launch_"+["","amm","cpmm","damm"][pin.venue]+(pin.capped?"_capped":"")+".so";
+    const filename="lean_launch_"+["","amm","cpmm","damm"][pin.venue]+(pin.scheduled?"_scheduled":"")+(pin.capped?"_capped":"")+".so";
     const image=readFileSync(process.env.LEAN_LAUNCH_BUILDS+"/"+filename);
     const loader=new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");
     const p=account(loader,Buffer.alloc(36),true),d=account(loader,Buffer.alloc(45+2*pin.size));
@@ -100,8 +100,14 @@ test("only a frozen, byte-identical release can simulate a receipt, with no sign
     d.data.writeUInt32LE(3);d.data.set(image,45);
     const ma=account(TOKEN,Buffer.alloc(82)),va=account(TOKEN,Buffer.alloc(165));
     ma.data.set([6,1],44);va.data.set(mint.toBytes());va.data.set(auth.toBytes(),32);va.data.writeBigUInt64LE(800n,64);
+    const qa=account(TOKEN,Buffer.alloc(165));
+    if(usdc){
+      la.data[9]=1;la.data[13]=6;la.data.set(ownToken(auth,USDC,TOKEN).toBytes(),80);
+      qa.data.set(USDC.toBytes(),0);qa.data.set(auth.toBytes(),32);qa.data[108]=1;
+      qa.data.writeBigUInt64LE(50n,64);
+    }
     let simulations=0;
-    const c={getGenesisHash:()=>genesis,getMultipleAccountsInfo:()=>[p,d,la,rc,ma,va,clock],
+    const c={getGenesisHash:()=>genesis,getMultipleAccountsInfo:keys=>keys.length===2?[qa,null]:[p,d,la,rc,ma,va,clock],
       getAccountInfo:()=>null,getLatestBlockhash:()=>({blockhash}),simulateTransaction(tx,cfg){
         simulations++;assert(receiptSimulation([Buffer.from(tx.serialize()).toString("base64"),{...cfg,encoding:"base64"}]));
         return {value:{err:null}};
@@ -110,6 +116,15 @@ test("only a frozen, byte-identical release can simulate a receipt, with no sign
     let active=true;
     const prepare=()=>payment(c,owner,r,()=>active);
     const tx=await prepare();
+    if(usdc){
+      assert.equal(tx.tx.message.compiledInstructions.at(-1).data[0],state===1?8:6);
+      qa.data[108]=2;await assert.rejects(prepare());qa.data[108]=1;
+      const destination=ownToken(owner,USDC,TOKEN);
+      const keys=tx.tx.message.staticAccountKeys;
+      const i=keys.findIndex(p=>p.equals(destination));
+      assert(i>=0);keys[i]=key(77);
+      assert(!receiptPacket(Buffer.from(tx.tx.serialize()).toString("base64")));
+    }
     active=false;assert.throws(()=>tx.beforeSign());await assert.rejects(prepare());active=true;
     for(const [buf,offset] of [[rc.data,72],[d.data,12],[d.data,53],[d.data,d.data.length-1],[p.data,4]]){
       buf[offset]^=1;await assert.rejects(prepare());buf[offset]^=1;
@@ -127,4 +142,23 @@ test("only indexed net payments count once",()=>{
   const x=proofTotals(data,String(owner));assert.equal(x.sum,950000000n);assert.equal(x.rows.length,3);
   assert.equal(proofTotals(data,String(receipt)).sum,0n);
   assert.throws(()=>proofTotals({...data,cluster:"devnet"},String(owner)));
+});
+
+test("only scheduled sales wait at full capacity, with exact currency validation",async()=>{
+  for(const [address,pin] of releases){
+    const {program,la,auth}=await fixture(address,1);
+    la.data.writeBigUInt64LE(now+1n,192);
+    la.data.writeBigUInt64LE(40n,256);
+    la.data[600]=1;
+    const view=()=>presale(la,program,sale,now);
+    assert.equal(view().phase,pin.scheduled?"filled":"finalize");
+    la.data[9]=1;la.data[13]=6;
+    assert.throws(view);
+    la.data.set(ownToken(auth,USDC,TOKEN).toBytes(),80);
+    if(!pin.scheduled)assert.throws(view);
+    else {
+      assert(view().usdc);
+      assert.equal(presale(la,program,sale,now+1n).phase,"finalize");
+    }
+  }
 });

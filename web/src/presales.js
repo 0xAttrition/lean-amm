@@ -14,9 +14,9 @@ function element(tag, text) {
 
 function row(sale) {
   const { presale, mint, launcher, raised, maximum, currency, phase, full, opens, closes } = sale;
-  const open = phase === "open";
+  const filled = phase === "filled", open = phase === "open" || filled;
   const when = Date.parse(open ? closes : opens);
-  if (![presale, mint, launcher].every(key) || (!open && phase !== "notice") ||
+  if (![presale, mint, launcher].every(key) || (!open && phase !== "notice") || (filled && full !== true) ||
       !["SOL", "USDC"].includes(currency) || !Number.isFinite(when) ||
       ![raised, maximum].every(value => typeof value === "string" && /^[0-9]+(?:[.][0-9]+)?$/.test(value) &&
         Number.isFinite(Number(value))) || Number(maximum) <= 0) throw Error("Invalid presale");
@@ -31,7 +31,7 @@ function row(sale) {
   creator.title = launcher;
   token.append(label, creator);
   stage.append(element("em", open ? (full ? "Full" : "Live") : "Upcoming"),
-    element("small", `${open ? "Closes" : "Opens"} ${date.format(when)}`));
+    element("small", `${filled ? "Launch from" : open ? "Closes" : "Opens"} ${date.format(when)}`));
   const meter = element("progress");
   meter.max = Number(maximum);
   meter.value = Math.min(Number(raised), meter.max);

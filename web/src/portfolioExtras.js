@@ -5,7 +5,7 @@ const client = globalThis.document?.documentElement?.hasAttribute("data-client")
 const launches=client?"/presales":"https://launch.leanclient.app", proofs=client?"":"https://proofs.leanclient.app";
 const explorer="https://explorer.solana.com/tx/";
 const proofMarket="AE7m5Xh5aSFEBLsxV2Jukm87yswsC7QnNAt8iSvLkJEj";
-const stages={claim:"Launched",cancelled:"Reclaimed",refund:"Refunds open",upcoming:"Upcoming",open:"Open",finalize:"Ready to finalize"};
+const stages={claim:"Launched",cancelled:"Reclaimed",refund:"Refunds open",upcoming:"Upcoming",filled:"Full · waiting for the scheduled close",open:"Open",finalize:"Ready to finalize"};
 const sig=s=>typeof s==="string"&&/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(s);
 const amount=(raw,dp=9)=> {
   const scale=10n**BigInt(dp);
@@ -96,12 +96,13 @@ async function saleList(ctx) {
     title.title="Mint "+r.mint;
     const tokensLabel=()=>{title.textContent=(r.receipt?"":"Created · ")+clean(tokens.label(r.mint))};
     labels.push(tokensLabel);tokensLabel();
-    const memo=r.receipt?amount(r.amount)+" SOL contributed":amount(r.raised)+" SOL raised";
+    const quote=value=>amount(value,r.usdc?6:9)+(r.usdc?" USDC":" SOL");
+    const memo=r.receipt?quote(r.amount)+" contributed":quote(r.raised)+" raised";
     const destination=link(sale,ready(r)?"Review ↗":"View ↗");
     if(!ready(r))return line(title,memo+" · "+stages[r.phase],destination);
     const claim=r.phase==="claim";
     const action=claim?"Claim":"Refund";
-    const details=claim?amount(r.tokens,r.decimals)+" tokens"+(r.back?" + "+amount(r.back)+" SOL":""):amount(r.back)+" SOL";
+    const details=claim?amount(r.tokens,r.decimals)+" tokens"+(r.back?" + "+quote(r.back):""):quote(r.back);
     const button=el("button","pf-action pf-collect",action);
     button.dataset.collect=claim?"claim":"refund";
     button.type="button";button.setAttribute("aria-label",action+" "+details+" for "+tokens.short(r.mint));
