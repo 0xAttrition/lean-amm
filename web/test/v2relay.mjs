@@ -55,7 +55,7 @@ for (const [env,expected] of [
 function loadRelay(railway,gate) {
   const requests = [];
   const context = vm.createContext({
-    Buffer, createHash, verifySignature, receiptPacket, receiptSimulation, receiptScan, gate, process: {env:{LEAN_AMM_PROGRAM:railway?v1.toBase58():V2_PROGRAM}},
+    Buffer, PublicKey, createHash, verifySignature, receiptPacket, receiptSimulation, receiptScan, gate, process: {env:{LEAN_AMM_PROGRAM:railway?v1.toBase58():V2_PROGRAM}},
     UPSTREAM: "local-fixture", AbortSignal: { timeout:()=>undefined },
     upstream: async(method,params) => { requests.push({method,params}); return {status:200,body:Buffer.alloc(0)}; },
     fetch: async (destination, options) => {
@@ -232,6 +232,9 @@ for (const railway of withServer?[false,true]:[false]) for (const gate of railwa
   if (!railway) {
     assert(await relay("getSlot",[]));
     assert(await relay("getBalance",[wallet.toBase58()]));
+    // The finalized-only MCP policy must not alter the browser RPC contract.
+    assert(await relay("getTokenAccountsByOwner",[wallet.toBase58(),{programId:TOKEN.toBase58()},
+      {encoding:"base64",commitment:"confirmed"}]));
   }
   await passes([v1.toBase58(),{encoding:"base64"}],true);
   for (const scan of scans) await passes(scan,gate);
@@ -247,6 +250,11 @@ for (const railway of withServer?[false,true]:[false]) for (const gate of railwa
   ]) await passes(invalid,false);
   assert(!await relay("getMultipleAccounts",[Array(101).fill(wallet.toBase58())]));
   assert(!await relay("notSupported",[]));
+  const largest = mint=>[mint,{commitment:"finalized"}];
+  assert.equal(!!await relay("getTokenLargestAccounts",largest(WSOL.toString())),!railway);
+  for(const args of [largest("bad"),[WSOL.toString()],[WSOL.toString(),{commitment:"processed"}],
+    [WSOL.toString(),{commitment:"finalized",encoding:"base64"}],[...largest(WSOL.toString()),1]])
+    assert(!await relay("getTokenLargestAccounts",args));
   assert.equal(!!await relay("getGenesisHash",[]),gate);
   assert(!await relay("getGenesisHash",["mainnet-beta"]));
   await sends(txBytes([v1Call]),true);

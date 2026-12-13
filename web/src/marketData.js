@@ -23,7 +23,7 @@ const numeric = x => typeof x === "string" && x.trim() ? Number(x) : x;
 const finite = x => Number.isFinite(numeric(x)) ? numeric(x) : null;
 const positive = x => finite(x) > 0 ? Number(x) : null;
 const nonnegative = x => finite(x) != null && x >= 0 ? Number(x) : null;
-const timestamp = n => Number.isSafeInteger(n) && n > 0 ? n : null;
+const timestamp = n => Number.isSafeInteger(n) && n > 0 && n <= Date.now()/1000+300 ? n : null;
 const whole = (n, d) => positive(Number(n) / 10**d);
 const check = valid => { if (!valid) throw Error("Incomplete market response"); };
 const trustedPrice = mint => {
@@ -41,7 +41,7 @@ function orient(pool, preferredMint) {
   return score(a) >= score(b);
 }
 
-function localPair(p, preferredMint, supplies) {
+export function localPair(p, preferredMint, supplies=new Map()) {
   const baseIsA = orient(p, preferredMint);
   const a = key(p.mintA), b = key(p.mintB);
   const [base, quote] = baseIsA ? [a,b] : [b,a];
@@ -88,7 +88,7 @@ function externalPair(gecko, damm, supplies) {
 
 // V1's indexed side is relative to mint A. V2's transfer amounts are bound
 // to the verified pool, mints, vaults and decimals before being displayed.
-function localTrade(row, pair) {
+export function localTrade(row, pair) {
   const p = pair.pool, bToA = row?.side === "buy";
   if (!timestamp(row?.t) || (!bToA && row.side !== "sell")) return null;
   if (pair.version === "v2" && (row.pool !== pair.id || row.auth !== key(p.auth) ||
@@ -207,10 +207,13 @@ export function createMarketData({ api = "", connection, fetcher = globalThis.fe
     cache.set(k, entry);
     entry.pending = Promise.resolve().then(read).then(value => {
       entry.value = value;
+      entry.received=Date.now();
+      entry.stale=false;
       entry.next = Date.now() + ttl * 1000;
       entry.expires = entry.next + 30000;
       return value;
     }).catch(() => {
+      entry.stale=true;
       entry.next = Date.now() + 12000;
       return peek(k);
     }).finally(() => { entry.pending = null; });
@@ -230,13 +233,31 @@ export function createMarketData({ api = "", connection, fetcher = globalThis.fe
     const since = Math.max(0, Math.floor(Date.now()/3600000)*3600 - 20000*interval);
     return api + "/chart?pool=" + id + "&interval=" + interval + "&since=" + since;
   };
-  const readV2 = () => get(v2, 20, x => timestamp(x?.through) && nonnegative(x.from) != null &&
+  const readV2 = () => get(v2, 12, x => timestamp(x?.through) && nonnegative(x.from) != null &&
     Array.isArray(x.opened) && Array.isArray(x.trades));
-  const readTrades = id => api && isKey(id) ? get(tradesUrl(id), 24, x =>
+  const readTrades = id => api && isKey(id) ? get(tradesUrl(id), 12, x =>
     x?.pool === id && Array.isArray(x.trades) && x.trades.length <= LIMIT) : null;
-  const readChart = (id, interval) => api && isKey(id) ? get(chartUrl(id, interval), 24, x =>
+  const readChart = (id, interval) => api && isKey(id) ? get(chartUrl(id, interval), 12, x =>
     x?.pool === id && x.interval === interval && Array.isArray(x.candles),
     x => ({ interval, candles:x.candles.slice(-2000), truncated:x.candles.length > 2000 })) : null;
+
+  // Share external prices with the market list. A failed refresh may keep
+  // a previous display value but must never trigger a new alert.
+  async function externalSpot(force=false) {
+    if(force)for(const url of [GECKO,METEORA]) {
+      const prior=cache.get(url);
+      if(prior&&!prior.pending)prior.next=0;
+    }
+    await Promise.all([
+      get(GECKO, 40, x => x?.data?.attributes?.address === METEORA_POOL &&
+        x.data.relationships?.base_token?.data?.id === "solana_" + LEAN &&
+        x.data.relationships?.quote_token?.data?.id === "solana_" + SOL),
+      get(METEORA, 60, x => x?.address === METEORA_POOL && x.token_x?.address === LEAN &&
+        x.token_y?.address === SOL)
+    ]);
+    const fresh=url=>cache.get(url)?.stale?null:peek(url);
+    return externalPair(fresh(GECKO),fresh(METEORA),supplies);
+  }
 
   function pair(pool, preferredMint) {
     const out = localPair(pool, key(preferredMint), supplies);
@@ -283,11 +304,7 @@ export function createMarketData({ api = "", connection, fetcher = globalThis.fe
       readSupplies(native),
       native.length !== old.length && readV2(),
       old.some(p => !p.createdAt) && get(ages, 600, x => Array.isArray(x?.opened)),
-      get(GECKO, 40, x => x?.data?.attributes?.address === METEORA_POOL &&
-        x.data.relationships?.base_token?.data?.id === "solana_" + LEAN &&
-        x.data.relationships?.quote_token?.data?.id === "solana_" + SOL),
-      get(METEORA, 60, x => x?.address === METEORA_POOL && x.token_x?.address === LEAN &&
-        x.token_y?.address === SOL),
+      externalSpot(),
       parallel(active, 4, async p => {
         const data = await readTrades(p.id);
         if (data?.trades.length === LIMIT && data.trades.at(-1).t > data.indexedThrough - DAY)
@@ -322,7 +339,8 @@ export function createMarketData({ api = "", connection, fetcher = globalThis.fe
       } else candles.push(item);
     }
     if (!candles.length) return null;
-    return { candles, trades:[], source:rate ? "Meteora · current SOL conversion" : "Meteora",
+    return { candles, trades:[], sampled:cache.get(url)?.received,stale:cache.get(url)?.stale,
+      source:rate ? "Meteora · current SOL conversion" : "Meteora",
       currency:rate ? "USD" : SOL, unavailable:false, tradesUnavailable:true, partial:true };
   }
 
@@ -343,6 +361,8 @@ export function createMarketData({ api = "", connection, fetcher = globalThis.fe
     const candles = chart?.data.attributes.ohlcv_list.filter(Array.isArray)
       .map(k => candle(...k.map(finite))).filter(Boolean) ?? bars(trades, interval);
     return { candles, trades, source:"GeckoTerminal · Meteora", currency:"USD",
+      sampled:cache.get(recent?GECKO+"/trades":url)?.received,
+      stale:!!(chart&&cache.get(url)?.stale||recent&&cache.get(GECKO+"/trades")?.stale),
       partial:!chart || !recent, unavailable:!chart && !recent, tradesUnavailable:!recent };
   }
 
@@ -357,7 +377,11 @@ export function createMarketData({ api = "", connection, fetcher = globalThis.fe
       candles = chart.candles.map(k => candle(k.time, rawPrice(p, k.open), rawPrice(p, k.high),
         rawPrice(p, k.low), rawPrice(p, k.close), complete ? amounts.get(k.time) : null)).filter(Boolean);
     }
+    const tradeEntry=cache.get(modern?v2:tradesUrl(p.id)),chartEntry=cache.get(chartUrl(p.id,interval));
     return { candles, trades, currency, source:modern ? "Solana · finalized swaps" : "Lean AMM v1",
+      sampled:(feed?tradeEntry:chartEntry)?.received,
+      through:timestamp(modern?feed?.through:feed?.indexedThrough),
+      stale:!!(feed&&tradeEntry?.stale||chart&&chartEntry?.stale),
       partial:!complete || from > 0 || (!modern && (!chart || chart.truncated)),
       unavailable:!feed && !chart, tradesUnavailable:!feed };
   }
@@ -368,6 +392,11 @@ export function createMarketData({ api = "", connection, fetcher = globalThis.fe
       const result = p.external ? await externalHistory(interval) : await localHistory(p, interval);
       // lightweight-charts requires strictly increasing unique timestamps.
       result.candles = [...new Map(result.candles.map(x => [x.time,x])).values()].sort((a,b) => a.time-b.time);
+      // A chart can lag its trade feed. Append only entirely new buckets,
+      // never count the same trade on top of an existing aggregate.
+      const last=result.candles.at(-1)?.time||0;
+      const tail=bars(result.trades,interval).filter(b=>b&&b.time>last);
+      if(tail.length){result.candles.push(...tail);result.partial=true;}
       result.trades = result.trades.sort((a,b) => b.time-a.time).slice(0,100);
       return result;
     } catch {
@@ -375,5 +404,5 @@ export function createMarketData({ api = "", connection, fetcher = globalThis.fe
         source:"", partial:true, unavailable:true, tradesUnavailable:true };
     }
   }
-  return { pair, pairs, discover, history };
+  return { pair, pairs, discover, history, externalSpot, v2History:readV2 };
 }

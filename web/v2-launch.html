@@ -1,11 +1,17 @@
     <div class="launch" id="newTokenForm" tabindex="-1">
       <div class="lc-head">
-        <div><h2>Standard launch</h2>
+        <div><h2>Instant pool</h2>
         <p>Deposit your new token’s entire supply. Buyers provide the other side of the pool.</p></div>
         <button type="button" class="x" id="lClose" aria-label="Close standard launch form">✕</button>
       </div>
       <div id="lInputs">
-        <div class="card panel lc-parameters">
+        <div class="lc-jumps" role="group" aria-label="Launch steps">
+          <button type="button" data-launch-step="lMarket" aria-current="step"><span>1</span>Market</button>
+          <button type="button" data-launch-step="lToken"><span>2</span>Token</button>
+          <button type="button" data-launch-step="lLiquidity"><span>3</span>Liquidity</button>
+          <button type="button" data-launch-step="lReview"><span>4</span>Review</button>
+        </div>
+        <div class="card panel lc-parameters" id="lMarket" tabindex="-1">
           <div class="lc-step"><span>1</span><h3>Set your market</h3></div>
           <div class="field">
             <label id="lQuoteLabel">Buyers pay in</label>
@@ -74,10 +80,10 @@
         </div>
         <aside class="lc-rail" id="lcPanel" aria-label="Market preview">
           <div class="card panel">
-            <div class="phead"><h3>Price preview</h3><span class="lc-pill" id="lShapeTag">Classic</span></div>
+            <div class="phead"><h3>Price simulator</h3><span class="lc-pill" id="lShapeTag">Classic</span></div>
             <p id="lCurveIssue" class="lc-help" role="status"></p>
             <div class="lc-preview" id="lModel" hidden>
-              <div class="lc-indicators"><div><span>Opening price</span><strong id="lStartPrice"></strong></div><div><span>Starting valuation</span><strong id="lStartValue"></strong></div></div>
+              <div class="lc-indicators"><div><span>Opening price</span><strong id="lStartPrice"></strong></div><div><span>Starting market cap¹</span><strong id="lStartValue"></strong></div></div>
               <div class="lc-canvas">
                 <div class="phead"><span>Price multiple</span><b id="lMultiple"></b></div>
                 <div class="lc-graph" id="lGraph"></div>
@@ -85,33 +91,50 @@
                 <div class="lc-axis"><span>0%</span><span>Supply bought</span><span>90%</span></div>
               </div>
               <div class="phead lc-buy"><h4>One opening buy</h4><output for="lProgress" id="lAt"></output></div>
+              <div class="field lc-trial"><label for="lTrial">Try a spend</label>
+                <div class="lc-unit"><input id="lTrial" inputmode="decimal" maxlength="280" placeholder="Use slider" autocomplete="off"><span data-quote-name></span></div>
+                <button id="lTrialReset" class="lc-retry" type="button" hidden>Reset</button>
+              </div>
               <div id="lExample" class="facts" aria-live="polite"></div>
               <p class="lc-help" id="lCurveCaption"></p>
+              <p class="lc-help">¹ Price × fixed supply (FDV). This is a model, not a circulating market cap or a live order.</p>
               <p id="lCurveWarning" class="lc-help warn" hidden></p>
               <details class="v-options"><summary>How the curve works</summary><div id="lTechnical" class="facts"></div>
                 <p class="lc-help">Virtual balances shape prices and cannot be withdrawn. Sellers can receive only the real quote reserve. A trade that empties the pool fails.</p>
-                <a href="/docs#v2-launch">Read the launch guide →</a></details>
+                <a href="/docs#v2-launch" target="_blank" rel="noopener noreferrer">Read the launch guide →</a></details>
             </div>
           </div>
           <p id="vLaunchState" class="v-state" role="status" hidden></p>
         </aside>
-        <div class="card panel lc-identity">
+        <div class="card panel lc-identity" id="lToken" tabindex="-1">
           <div class="lc-step"><span>2</span><h3>Describe your token</h3></div>
 <!-- metadata -->
           <p class="lc-help">Supply is fixed at launch with six decimals. Mint authority is removed and on-chain metadata is immutable.</p>
         </div>
-        <div class="card panel lc-lock">
+        <div class="card panel lc-lock" id="lLiquidity" tabindex="-1">
           <div class="lc-step"><span>3</span><h3>Choose liquidity terms</h3></div>
           <label class="check"><input type="checkbox" id="lLock" checked><span><b>Permanently lock initial liquidity</b><br>Keep the right to collect LP fees with your position NFT. The deposit can never be withdrawn.</span></label>
           <p id="lLockWarning" class="danger-note" hidden>Unlocked liquidity can be withdrawn by the NFT holder at any time.</p>
+          <p class="lc-help">100% of the supply goes into Lean AMM v2. The program is upgradeable. <a href="https://leanclient.app/amm-v2" target="_blank" rel="noopener noreferrer">Check AMM proofs ↗</a></p>
+          <details class="v-options" id="lResearch">
+            <summary>Check a program · optional</summary>
+            <p class="lc-help">Inspect a related protocol or Lean AMM v2. This check gives no authority and adds nothing to your launch. Proofs cover individual claims.</p>
+            <div class="field"><label for="lResearchAddress">Program address · mainnet</label>
+              <input id="lResearchAddress" spellcheck="false" maxlength="44" autocomplete="off" placeholder="Lean AMM v2">
+            </div>
+            <button type="button" id="lResearchCheck" class="act">Check program</button>
+            <p id="lResearchStatus" role="status" class="lc-help"></p>
+            <div id="lResearchLinks"></div>
+          </details>
           <div class="v-panel" id="lLegacyChoice" hidden>
             <p>Your wallet does not advertise Solana v1 signing. A wallet that supports it can launch in one transaction.</p>
             <label class="check"><input type="checkbox" id="lLegacy">Use two transactions. Set up the empty mint first, then mint and deposit together.</label>
           </div>
         </div>
       </div>
-      <div class="card panel lc-bottom">
-        <h3 id="lFormat">New token</h3>
+      <div class="card panel lc-bottom" id="lReview" tabindex="-1">
+        <div class="lc-step"><span>4</span><h3 id="lFormat">New token</h3></div>
+        <div id="lOutline" class="facts" hidden></div>
         <div id="lPending" class="v-stack" hidden>
           <p id="lPendingText"></p>
           <div id="lPendingMint"></div>

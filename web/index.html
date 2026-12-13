@@ -14,6 +14,8 @@
 <script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="markets.css">
+<link rel="stylesheet" href="discover.css">
+<link rel="stylesheet" href="trading.css">
 <link rel="stylesheet" href="verification.css">
 <link rel="stylesheet" href="portfolio.css">
 </head>
@@ -24,6 +26,7 @@
     <a class="brand" href="#swap" aria-label="Lean AMM home"><img src="logo.svg" alt="" width="33" height="33"><span>Lean AMM</span></a>
     <nav class="tabs" aria-label="Main">
       <a href="#swap" data-view="swap">Swap</a>
+      <a href="https://leanclient.app/discover" data-view="discover">Discover</a>
       <a href="#pairs" data-view="pairs" aria-label="New pairs"><span>New&nbsp;</span><span>pairs</span></a>
       <a href="#pools" data-view="pools">Pools</a>
       <a href="#portfolio" data-view="portfolio">Portfolio</a>
@@ -35,6 +38,7 @@
       <details class="lc-more">
         <summary>More <span aria-hidden="true">⌄</span></summary>
         <div>
+          <a href="https://leanclient.app/discover">Discover</a>
           <a href="#stake">Stake SOL</a>
           <a href="https://launch.leanclient.app/">Presales ↗</a>
           <a href="https://proofs.leanclient.app/">Proofs ↗</a>
@@ -56,6 +60,9 @@
 
 <main class="wrap" id="main" tabindex="-1">
   <!-- ======================= swap ======================= -->
+  <section class="view" id="view-discover" aria-labelledby="discoverTitle" hidden>
+    <div id="discoverRoot"></div>
+  </section>
   <section class="view" id="view-portfolio" aria-labelledby="portfolioTitle" hidden>
     <div id="portfolioRoot"></div>
   </section>
@@ -123,6 +130,11 @@
           </div>
           <a class="lc-all" href="#pairs">All pairs <span aria-hidden="true">→</span></a>
         </div>
+        <form role="search" class="home-search" id="homeSearch">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input type="search" aria-label="Search markets, programs, presales and proofs" maxlength="100" id="homeQuery" placeholder="Token, program, proof or wallet" autocomplete="off">
+          <button type="submit">Discover →</button>
+        </form>
         <div class="card lc-list">
           <div class="lc-columns" aria-hidden="true"><span>Pair</span><span>Recent price</span><span>Price</span><span>24h change</span><span>24h volume</span><span>Liquidity</span><span></span></div>
           <div id="lcRows"><div class="lc-load" role="status">Reading market data…</div></div>
@@ -353,20 +365,20 @@
   <!-- ======================= launch ======================= -->
   <section class="view" id="view-launch" hidden>
     <div class="feed-head">
-      <div><h2>Launchpad</h2><p>Start trading immediately or raise SOL in a presale.</p></div>
+      <div><h2>Launchpad</h2><p>Choose how your token starts trading. You can preview both paths before connecting a wallet.</p></div>
     </div>
     <div class="launch-paths" aria-label="Launch options">
       <button type="button" class="launch-path" id="newToken">
         <span class="path-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 20V4m0 16h16M7 16c7 0 11-4 11-12m-4 4 4-4 3 4"/></svg></span>
-        <span class="path-title">Standard launch</span>
+        <span class="path-title">Instant pool</span>
         <span class="path-copy" id="standardCopy">Create a token and start trading against lSOL. The current v1 curve uses your token supply with no initial lSOL deposit.</span>
-        <span class="path-action">Start a launch →</span>
+        <span class="path-action">Configure pool →</span>
       </button>
       <a class="launch-path" id="presalePath" href="https://launch.leanclient.app/">
         <span class="path-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg></span>
         <span class="path-title">Presale</span>
-        <span class="path-copy">Announce the terms, set a funding goal and collect SOL at one final price. If the minimum is missed, buyers can claim a full refund.</span>
-        <span class="path-action">Plan a presale ↗</span>
+        <span class="path-copy">Set the raise target and wallet limit. Everyone pays one final price. Buyers can claim a full refund if the minimum is missed.</span>
+        <span class="path-action">Plan a presale →</span>
       </a>
     </div>
     <div class="feed-head sort-launch">

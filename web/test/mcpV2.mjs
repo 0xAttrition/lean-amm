@@ -102,8 +102,19 @@ function relay(first = fixture(), ...others) {
       assert.deepEqual(params, [165, { commitment: "confirmed" }]);
       return 2039280;
     }
+    if (method === "getBalance") {
+      assert.deepEqual(params,[name(wallet), { commitment:"finalized" }]);
+      return { context:{slot:412}, value:options.native ?? 0 };
+    }
+    if (method === "getTokenAccountsByOwner") {
+      const id = params[1]?.programId;
+      assert([name(TOKEN),name(TOKEN_2022)].includes(id));
+      assert.deepEqual(params,[name(wallet), {programId:id}, {encoding:"jsonParsed",commitment:"finalized"}]);
+      return options.accounts ? options.accounts(id) : { context:{slot:413}, value:[] };
+    }
     if (method === "getProgramAccounts") {
       assert(v2AccountScan(params));
+      if (params[1].filters[0].dataSize === 320) return options.positions ?? [];
       return list.map(f => ({ pubkey: name(f.address), account: account(program, f.p) }));
     }
     assert.equal(method, "getMultipleAccounts");
@@ -142,6 +153,124 @@ const inspect = f => ({ pool: f.quote.pool });
 const preview = "preview_v2_launch";
 const launch = f => ({ quote_mint: name(f.a), supply: "1000000000000000", starting_fdv: "5000000000",
   opening_fee_ppb: "3000000", curve: "balanced" });
+
+const portfolio = "get_wallet_portfolio", owner = name(wallet);
+function tokenRow(label, mint, amount, decimals=6, state="initialized", token=TOKEN) {
+  return { pubkey:name(key(label)), account:{ owner:name(token), executable:false,
+    data:{ parsed:{ type:"account", info:{ mint:name(mint), owner, state, tokenAmount:{amount, decimals} } } } } };
+}
+
+function inventory(count=1, poolCount=1) {
+  const pools=Array.from({length:poolCount}, (_,i)=>fixture({id:"inventory"+i}));
+  const r=relay(...pools), records=new Map(), holdings=[], positions=[], assets=[];
+  for (let i=0;i<count;i++) {
+    const f=pools[i%pools.length], position=key("position"+i), mint=key("asset"+i);
+    const holder=tokenRow("holder"+i,mint,"1",0), pos=Buffer.alloc(320), token=Buffer.alloc(165), nft=Buffer.alloc(82);
+    pos.write("LEANPOS2"); put(pos,8,f.address); put(pos,40,mint);
+    pos.writeBigUInt64LE(1000n,72);
+    if (!i) pos.writeBigUInt64LE(2n,176);
+    put(token,0,mint); put(token,32,wallet); token.writeBigUInt64LE(1n,64); token[108]=1;
+    nft.writeBigUInt64LE(1n,36); nft[45]=1;
+    holdings.push(holder);
+    positions.push({pubkey:name(position),account:account(program,pos)});
+    records.set(name(position),()=>account(program,pos));
+    records.set(holder.pubkey,()=>account(TOKEN,token));
+    records.set(name(mint),()=>account(TOKEN,nft));
+    assets.push({holder, mint, pos, token, nft, position});
+  }
+  r.options.accounts = id => ({ context:{slot:414}, value:id===name(TOKEN)?holdings:[] });
+  r.options.positions = positions;
+  r.options.amend = (response, keys) => {
+    keys.forEach((k,i)=>{ if (records.has(k)) response.value[i]=records.get(k)(); });
+  };
+  return { ...r, assets, holdings };
+}
+
+test("portfolio validates arguments and program identity before reading wallet data",async()=>{
+  const r=relay();
+  for(const bad of [{},{owner:"1".repeat(33)},{owner,network:"other"},{owner,limit:0},{owner,limit:101},
+    {owner,limit:1.5},{owner,limit:"2"}]) await fails(r,portfolio,bad);
+  assert.equal(r.calls.length,0);
+  r.options.genesis="do-not-echo";
+  await fails(r,portfolio,{owner},/verify/);
+  r.options.genesis=V2_GENESIS;
+  r.first.data[45]^=1;
+  await fails(r,portfolio,{owner},/verify/);
+  assert(!r.calls.some(c=>c.method==="getBalance"||c.method==="getTokenAccountsByOwner"));
+});
+
+test("portfolio aggregates independent finalized reads, keeps frozen tokens and checks the ownership snapshot",async()=>{
+  const r=inventory(), f=r.first, a=r.assets[0];
+  r.options.native=123456789;
+  r.holdings.push(tokenRow("one",f.a,"9007199254740993"),tokenRow("two",f.a,"7",6,"frozen"));
+  r.options.accounts=id=>id===name(TOKEN) ? {context:{slot:414},value:r.holdings} :
+    {context:{slot:415},value:[tokenRow("three",f.b,"654",9,"initialized",TOKEN_2022)]};
+  const p=await result(r,portfolio,{owner});
+  assert.equal(p.owner,owner); assert.equal(p.cluster,"mainnet-beta"); assert.equal(p.nativeLamports,"123456789");
+  assert.deepEqual(p.slots,{native:412,spl:414,token2022:415});
+  assert.deepEqual(p.issues,[]); assert(!p.truncated);
+  assert.equal(p.tokens.length,3);
+  assert.deepEqual(p.tokens.find(t=>t.mint===name(f.a)), {mint:name(f.a),amount:"9007199254741000",frozen:"7",decimals:6});
+  assert.deepEqual(p.tokens.find(t=>t.mint===name(f.b)), {mint:name(f.b),amount:"654",frozen:"0",decimals:9});
+  assert.deepEqual(p.positions,[{pool:name(f.address),mint:name(a.mint),position:name(a.position),nftAccount:a.holder.pubkey,
+    mintA:name(f.a),mintB:name(f.b),slot:451,available:"1000",vesting:"0",permanent:"0",feeA:"2",feeB:"0"}]);
+  const scan=r.calls.find(c=>c.method==="getProgramAccounts");
+  assert.deepEqual(scan.params[1].filters[2],{memcmp:{offset:40,bytes:name(a.mint)}});
+  assert.equal(r.calls.at(-1).params[0].length,9);
+  assert.equal(r.calls.at(-1).params[1].minContextSlot,414);
+  const cut=await result(r,portfolio,{owner,limit:1});
+  assert(cut.truncated); assert.equal(cut.tokens.length,1); assert.equal(cut.positions.length,1);
+});
+
+test("portfolio ignores duplicate and malformed token rows, suppresses upstream text and exposes missing balances",async()=>{
+  const r=relay(), f=r.first, good=tokenRow("good",f.a,"18");
+  const wrong=tokenRow("foreign",f.a,"22"); wrong.account.data.parsed.info.owner=name(key("other"));
+  r.options.native=Number.MAX_SAFE_INTEGER+1;
+  r.options.accounts=id=>{
+    if(id!==name(TOKEN)) throw Error("do-not-echo");
+    return {context:{slot:413},value:[good,good,wrong,null,tokenRow("bad",f.a,"18446744073709551616"),
+      tokenRow("bad2",f.a,"15",6,"invalid"),tokenRow("mint",f.b,"2"),tokenRow("mint2",f.b,"3",4)]};
+  };
+  const p=await result(r,portfolio,{owner});
+  assert.equal(p.nativeLamports,null);
+  assert.deepEqual(p.tokens,[{mint:name(f.a),amount:"18",decimals:6,frozen:"0"}]);
+  assert.equal(p.slots.token2022,null);
+  assert(p.issues.length>=4); assert.doesNotMatch(JSON.stringify(p),/do-not-echo/);
+  r.options.accounts=()=>({context:{slot:409},value:[good]});
+  const stale=await result(r,portfolio,{owner});
+  assert.equal(stale.tokens.length,0); assert(stale.issues.some(s=>s.includes("stale")));
+  assert(!r.calls.some(c=>c.method==="getProgramAccounts"));
+});
+
+test("portfolio omits transferred, forged and stale positions and withholds inconsistent fee estimates",async()=>{
+  for(const change of [
+    (r,a)=>put(a.token,32,key("other")), (r,a)=>a.token[108]=2,
+    (r,a)=>a.nft.writeBigUInt64LE(2n,36), (r,a)=>a.nft.writeUInt32LE(1,0),
+    (r,a)=>put(a.pos,40,key("other")), (r,a)=>r.options.positions[0].account.owner=PROGRAM,
+    (r,a)=>r.options.amend=(out,keys)=>{ if(keys.length>2) out.context.slot=413; },
+    (r,a)=>r.options.amend=(out,keys)=>{ if(keys.length>2) throw Error("do-not-echo"); },
+  ]) {
+    const r=inventory(); change(r,r.assets[0]);
+    const p=await result(r,portfolio,{owner});
+    assert.equal(p.positions.length,0); assert.equal(p.tokens.length,1); assert(p.issues.length);
+    assert.doesNotMatch(JSON.stringify(p),/do-not-echo/);
+  }
+  const r=inventory(); r.assets[0].pos.writeBigUInt64LE(1234567n,176);
+  const p=await result(r,portfolio,{owner});
+  assert.equal(p.positions[0].feeA,null); assert(p.issues.some(s=>s.includes("estimates")));
+});
+
+test("portfolio bounds snapshots and scans even for 100 positions across multiple pools",async()=>{
+  for (const [count,pools,limit,expected,truncated] of [[31,1,undefined,30,true],[100,7,100,100,false],[20,20,100,19,true]]) {
+    const r=inventory(count,pools), p=await result(r,portfolio,limit?{owner,limit}:{owner});
+    assert.deepEqual(p.issues,[]);
+    assert.equal(p.tokens.length, Math.min(count,limit??30));
+    assert.equal(p.positions.length,expected); assert.equal(p.truncated,truncated);
+    assert.equal(r.calls.filter(c=>c.method==="getProgramAccounts").length,2);
+    const calls=r.calls.filter(c=>c.method==="getMultipleAccounts");
+    assert(calls.length<=6 && calls.every(c=>c.params[0].length<=96));
+  }
+});
 
 test("agent discovery, verified token controls, creation times and pool previews", async () => {
   const f=fixture(), other=fixture({id:"older"}), r=relay(f,other);
@@ -625,6 +754,15 @@ test("HTTP uses only the fixed read allowlist, including wrapped SOL rent", asyn
     assert.equal(result.isError, undefined);
     assert.equal(JSON.parse(result.content[0].text).count, 1);
     assert(r.calls.some(c => c.method === "getProgramAccounts"));
+    req.body.params = { name: portfolio, arguments: { owner } };
+    await handler(req, res);
+    assert.equal(result.isError, undefined);
+    const inventory = JSON.parse(result.content[0].text);
+    assert.equal(inventory.nativeLamports, "0");
+    assert.deepEqual(inventory.issues, []);
+    assert.deepEqual(inventory.tokens, []); assert.deepEqual(inventory.positions, []);
+    assert.deepEqual(r.calls.slice(-5).map(c=>c.method),
+      ["getGenesisHash","getMultipleAccounts","getBalance","getTokenAccountsByOwner","getTokenAccountsByOwner"]);
     globalThis.fetch = async () => { throw Error("do-not-echo"); };
     await handler(req, res);
     assert.equal(result.isError, true); assert.doesNotMatch(JSON.stringify(result), /do-not-echo/);
@@ -637,9 +775,22 @@ test("v2 reader refuses writes, broad scans, invalid inputs and untrusted upstre
   let count = 0;
   globalThis.fetch = async () => { count++; throw Error("do-not-echo"); };
   const config = { encoding: "base64", commitment: "confirmed" };
+  const filter = { programId:name(TOKEN) }, options = { encoding:"jsonParsed", commitment:"finalized" };
   try {
     for (const [method, params] of [
       ["sendTransaction", []], ["simulateTransaction", []], ["getGenesisHash", [1]],
+      ["getBalance", [owner]], ["getBalance", [owner, {commitment:"confirmed"}]],
+      ["getBalance", ["1".repeat(33), {commitment:"finalized"}]],
+      ["getBalance", [owner, options]], ["getBalance", [owner, {commitment:"finalized"}, {}]],
+      ["getTokenAccountsByOwner", [owner, filter]],
+      ["getTokenAccountsByOwner", ["1".repeat(33), filter, options]],
+      ["getTokenAccountsByOwner", [owner, {programId:V2_PROGRAM}, options]],
+      ["getTokenAccountsByOwner", [owner, {mint:V2_PROGRAM}, options]],
+      ["getTokenAccountsByOwner", [owner, {...filter,mint:V2_PROGRAM}, options]],
+      ["getTokenAccountsByOwner", [owner, filter, {...options, encoding:"base64"}]],
+      ["getTokenAccountsByOwner", [owner, filter, {...options, commitment:"confirmed"}]],
+      ["getTokenAccountsByOwner", [owner, filter, {...options, dataSlice:{}}]],
+      ["getTokenAccountsByOwner", [owner, filter, options, {}]],
       ["getProgramAccounts", [V2_PROGRAM, {}]], ["getProgramAccounts", [PROGRAM, {}]],
       ["getMinimumBalanceForRentExemption", [164, { commitment: "confirmed" }]],
       ["getMultipleAccounts", [Array(97).fill(V2_PROGRAM), config]],

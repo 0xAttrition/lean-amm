@@ -1,8 +1,9 @@
 import { PublicKey } from "@solana/web3.js";
 import { readLaunchQuote, quoteFingerprint, LSOL, WSOL, USDC, USDT, DECIMALS, launchTerms } from "./v2launch.js";
-import { launchCurve, targetCurve, previewShare, CURVE_PRESETS } from "./v2curve.js";
+import { launchCurve, targetCurve, previewShare, previewBuy, CURVE_PRESETS } from "./v2curve.js";
 import { parseUnits, plain } from "./trade.js";
 import { pct, reason } from "./v2bridge.js";
+import { mountLaunchGuide } from "./v2launchGuide.js";
 import * as tokens from "./tokens.js";
 
 const $=id=>document.getElementById(id);
@@ -71,6 +72,13 @@ function feeTerms() {
 }
 
 export function launchSettings(io,render) {
+  const clearGuide=mountLaunchGuide(io);
+  const progress=$("lProgress");
+  let sliderChoice=progress.value;
+  function clearTrial() {
+    $("lTrial").value="";
+    progress.value=sliderChoice;
+  }
   let selection="lSOL", preset="classic", reader=null, wanted=null, info=null, problem="", revision=0;
   let automatic=true, autoPaid=true, autoVirtual=true, pendingRead=false;
   const quote=()=>pinned[selection]||($("lQuoteMint").value.trim());
@@ -149,22 +157,35 @@ export function launchSettings(io,render) {
   }
   function preview(c,t) {
     const name=quoteName(t.quote),unit=n=>showUnits(n,t.dec)+" "+name;
-    const percent=Number($("lProgress").value);
-    const r=previewShare(c,percent*100);
+    const percent=Number(sliderChoice);
+    const trial=$("lTrial").value.trim();
+    const r=trial ? previewBuy(c,numeric("lTrial",t.dec)) : previewShare(c,percent*100);
+    const share=r ? 100*Number(r.sold)/Number(c.supply) : percent;
+    show("lTrialReset",!!trial);
     text("lStartPrice",shorten(c.startPrice)+" "+name);
     text("lStartValue",unit(c.actualFdv));
-    text("lAt",percent+"% of supply");
-    text("lMultiple",shorten(priceMap(c,percent/100),5)+"×");
-    $("lProgress").setAttribute("aria-valuetext",percent+"% of supply bought");
-    $("lGraph").innerHTML=graph(c,percent);
+    const shareLabel=share>=99.9995?">99.99":shorten(share,5);
+    text("lAt",r ? shareLabel+"% of supply" : "Unavailable");
+    text("lMultiple",r ? shorten(r.multiple,5)+"×" : "—");
+    progress.value=trial && r ? String(Math.min(90,Math.round(share))) : sliderChoice;
+    progress.setAttribute("aria-valuetext",trial && r ? shareLabel+"% of supply bought by spend" : percent+"% of supply bought");
+    $("lGraph").innerHTML=graph(c,Math.min(share,90));
+    $("lGraph").classList.toggle("lc-outside",!r || share>90);
     const {fact}=io;
+    $("lOutline").innerHTML=fact("Initial LP",showUnits(t.supply,DECIMALS)+" tokens + 0 "+name)+
+      fact("Opening price",shorten(c.startPrice)+" "+name)+
+      fact("Swap fee at open",pct(c.cliff))+
+      fact("LP withdrawal",$("lLock").checked?"Permanently locked":"Position NFT holder");
+    show("lOutline",true);
     $("lExample").innerHTML=r?
       fact("Buyer pays",unit(r.paid))+fact("Buyer receives",showUnits(r.sold,DECIMALS)+" tokens")+
       fact("Fee included",unit(r.fee))+fact("Real quote reserve",unit(r.net))+
-      fact("Price after buy",shorten(r.price)+" "+name):
-      '<p class="lc-help">This exact trade size is unavailable with the chosen token units. Try a smaller percentage.</p>';
-    text("lCurveCaption","The line shows the price as tokens leave the pool. This example applies the "+pct(c.cliff)+" opening fee to one purchase. Later fees and trades can change the result.");
-    $("lTechnical").innerHTML=fact("Real quote at launch","0 "+name)+
+      fact("Price after buy",shorten(r.price)+" "+name)+fact("Market cap after¹",unit(r.fdv)):
+      '<p class="lc-help">This size is unavailable. Try a smaller share or a positive spend within the quote token’s precision.</p>';
+    text("lCurveCaption",(r && share>90?"This buy goes beyond the chart. ":"")+
+      "One buy at the "+pct(c.cliff)+" opening fee. Later trades and fees can change the result.");
+    $("lTechnical").innerHTML=(r ? fact("LP fee on this buy",unit(r.lpFee))+fact("Protocol fee",unit(r.protocolFee)) : "")+
+      fact("Real quote at launch","0 "+name)+
       fact("Virtual tokens",plain(t.virtualA,DECIMALS))+fact("Virtual quote",plain(t.virtualB,t.dec)+" "+name)+
       fact("Price at the curve limit",c.ceiling?shorten(c.ceiling.multiple,6)+"× opening price":"No finite limit")+
       fact("Protocol at open",pct(c.protocolRate)+" of trade");
@@ -206,12 +227,13 @@ export function launchSettings(io,render) {
       show("lModel",true);show("lCurveIssue",false);
       return t;
     } catch(e) {
-      show("lModel",false);show("lCurveIssue",true);text("lCurveIssue",reason(e));
+      show("lOutline",false);show("lModel",false);show("lCurveIssue",true);text("lCurveIssue",reason(e));
       throw e;
     }
   }
   function replaceQuote() {
     clearQuote();
+    clearTrial();
     automatic=autoPaid=true;
     $("lFdv").value=$("lPaid").value="";
     render();
@@ -229,9 +251,24 @@ export function launchSettings(io,render) {
   $("lFdv").oninput=()=>{automatic=false;render();};
   $("lVirtualA").oninput=()=>{autoVirtual=false;render();};
   $("lPaid").oninput=()=>{autoPaid=false;render();};
-  for(const id of ["lSupply","lSold","lShapeMode","lFee","lDecay","lStartFee","lSteps","lInterval","lLater","lStartTime","lProgress"])
+  for(const id of ["lSupply","lSold","lShapeMode","lFee","lDecay","lStartFee","lSteps","lInterval","lLater","lStartTime","lTrial"])
     $(id).oninput=render;
+  progress.oninput=()=>{
+    sliderChoice=progress.value;
+    clearTrial();
+    render();
+  };
+  $("lTrialReset").onclick=()=>{clearTrial();render();progress.focus();};
+  $("lGraph").onclick=e=>{
+    const {left,width}=$("lGraph").getBoundingClientRect();
+    if(!width) return;
+    progress.value=String(Math.round(90*(e.clientX-left)/width));
+    progress.oninput();
+  };
   function reset(){
+    clearGuide();
+    sliderChoice=progress.defaultValue;
+    clearTrial();
     clearQuote();
     selection="lSOL";preset="classic";automatic=autoPaid=autoVirtual=true;
     for(const id of ["lQuoteMint","lFdv","lPaid","lVirtualA","lStartTime"]) $(id).value="";

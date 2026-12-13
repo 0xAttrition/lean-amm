@@ -11,6 +11,7 @@ import { DECIMALS, launchTerms } from "./v2launch.js";
 import { V2_ENABLED, V2_PROGRAM, V2_BUILD_SHA256, v2AccountScan } from "./v2deployment.js";
 import { readDeployment } from "./v2verify.js";
 import { actionTools, actionNames } from "./mcpActions.js";
+import { portfolioTool } from "./mcpPortfolio.js";
 
 const address = key => key?.toBase58() ?? null;
 const program = new PublicKey(V2_PROGRAM);
@@ -22,7 +23,7 @@ const classicOnly = "The v2 builder requires two classic SPL mints and existing,
 
 export const v2About = {
   ...version, expected_sha256: V2_BUILD_SHA256,
-  tools: ["list_v2_pools", "get_v2_pool", "quote_v2_swap", "build_v2_swap", "preview_v2_launch", ...actionNames],
+  tools: ["list_v2_pools", "get_v2_pool", "quote_v2_swap", "build_v2_swap", "preview_v2_launch", ...actionNames, "get_wallet_portfolio"],
   units: "Token amounts are decimal base-unit strings. Pool rates are parts per billion. Transfer fees and slippage use basis points.",
   scope: "Every v2 operation checks mainnet genesis and finalized program bytes. Hooks are inspection-only. Builders require existing classic SPL accounts. Jupiter prices are indicative and external routes require fresh wallet review on the site. Launch and pool creation are previews.",
   review: "Compare program_sha256, pool, mints and review_sha256. Preserve minimum_out and pass the quote slot as quote_slot. Recheck after any change.",
@@ -114,7 +115,7 @@ export function v2Tools(rpc, { need, bytes, pk, read, keyArg, unitsArg, tool, so
     }
   }
 
-  async function snapshot(args, { listing = false, wallet = null, select, extra = [], pin:checked } = {}) {
+  async function snapshot(args, { listing = false, wallet = null, select, extra = [], pin:checked, scanPools = rpc } = {}) {
     const { mint, other_mint: other, after, limit = 10 } = args;
     need(!other || (mint && other !== mint), "Use two different mints to filter a pair.");
     const pin = checked || await verified();
@@ -125,7 +126,7 @@ export function v2Tools(rpc, { need, bytes, pk, read, keyArg, unitsArg, tool, so
       async getProgramAccounts(id, scan) {
         const params = [address(id), { ...scan, encoding: "base64" }];
         need(listing && v2AccountScan(params), invalid);
-        const rows = await rpc("getProgramAccounts", params);
+        const rows = await scanPools("getProgramAccounts", params);
         need(Array.isArray(rows), invalid);
         const matches = [], seen = new Set();
         for (const row of rows) {
@@ -362,5 +363,6 @@ export function v2Tools(rpc, { need, bytes, pk, read, keyArg, unitsArg, tool, so
       previewLaunch, ["quote_mint", "supply", "starting_fdv", "opening_fee_ppb", "curve"]),
     ...actionTools({ need, pk, keyArg, unitsArg, tool, sources, snapshot, verified, snapshotClock, walletBalance,
       summary, detail, token, read, rpc, decode }),
+    portfolioTool({ rpc, pk, keyArg, tool, snapshot, verified, decode }),
   ];
 }

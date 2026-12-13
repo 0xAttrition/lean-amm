@@ -17,6 +17,7 @@ import * as sp from "./stakepool.js";
 import { parseUnits, plain, viaPools, routeRate, refreshTrade, freshPool } from "./trade.js";
 import { setupPortfolio } from "./portfolio.js";
 import { portfolioExtras } from "./portfolioExtras.js";
+import { setupDiscover } from "./discover.js";
 import { setupMarkets } from "./markets.js";
 import { poolButton,bindPoolChecks,mountChecks } from "./verification.js";
 import { createJupiter, buildJupiter, verifyJupiter, viaStakeV2, buildStakeV2, viaPoolsV2, buildPoolsV2 } from "./routes.js";
@@ -238,6 +239,8 @@ async function loadPools() {
   if (!$("view-token").hidden && tk.mint) { renderTokenHead(); refreshToken(); }
   if (!$("view-pairs").hidden) markets.update();
   markets.home();
+  markets.tick({fresh:!readError});
+  discover.render();
 }
 
 /** lSOL's stake pool, and what its reserve can pay out now (less the reserve's own rent). */
@@ -832,12 +835,13 @@ function showView() {
   if(/^#(node|proven|parts|inside|why|works|start|build)$/.test(location.hash) && document.documentElement.hasAttribute("data-client")){
     location.replace("/node"+location.hash);return;
   }
-  const views = ["swap", "pairs", "portfolio", "token", "stake", "launch", "pools", "create"];
+  const views = ["discover", "swap", "pairs", "portfolio", "token", "stake", "launch", "pools", "create"];
   const param = new URLSearchParams(location.search).get("t");
   const tParam = param && tokens.isAddress(param) ? param : null;
-  let v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : /^\/launch\/?$/.test(location.pathname) ? "launch" : /^\/portfolio\/?$/.test(location.pathname) ? "portfolio" : /\/stake\/?$/.test(location.pathname) ? "stake" : tParam ? "token" : /^\/pairs\/?$/.test(location.pathname) ? "pairs" : "swap";
+  let v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : /^\/discover\/?$/.test(location.pathname) ? "discover" : /^\/launch\/?$/.test(location.pathname) ? "launch" : /^\/portfolio\/?$/.test(location.pathname) ? "portfolio" : /\/stake\/?$/.test(location.pathname) ? "stake" : tParam ? "token" : /^\/pairs\/?$/.test(location.pathname) ? "pairs" : "swap";
   if (v === "token" && !tParam) v = "pairs";
   for (const id of views) $("view-" + id).hidden = id !== v;
+  discover.show(v === "discover");
   portfolio.show(v === "portfolio");
   placeSwapCard(v === "token");
   if (v === "token") openToken(tParam);
@@ -854,7 +858,7 @@ function showView() {
     if (a.dataset.view === current) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
-  document.title = ({swap:"Swap", portfolio:"Portfolio", pairs:"New pairs", token:"Token", stake:"Stake", launch:"Launchpad", pools:"Pools", create:"New pool"})[v] + " · Lean AMM";
+  document.title = ({swap:"Swap", discover:"Discover", portfolio:"Portfolio", pairs:"New pairs", token:"Token", stake:"Stake", launch:"Launchpad", pools:"Pools", create:"New pool"})[v] + " · Lean AMM";
   if(document.documentElement.hasAttribute("data-client"))document.title=v==="swap"?"Lean Client · Swap on Solana":document.title.replace("· Lean AMM","· Lean Client");
   if (v === "create" && !modern && !open.infoA) refreshOpenMints().then(renderOpen);
   scrollTo({ top: 0 });
@@ -1782,12 +1786,20 @@ const io = {
   }
 };
 const external=createJupiter(renderSwap);
-const markets=setupMarkets({api:API,connection:()=>connection,pools:()=>[...next.state.pools,...pools],store,legacyProgram:program,
+const markets=setupMarkets({api:API,refreshMarkets:loadPools,connection:()=>connection,pools:()=>[...next.state.pools,...pools],store,legacyProgram:program,
   ready:()=>loadedOnce||readError,nativeInfo,onMarket(href){history.pushState(null,"",href); showView();}});
+const discover=setupDiscover({root:$("discoverRoot"),markets,legacyProgram:program});
+$("homeSearch").addEventListener("submit",event=>{
+  event.preventDefault();
+  const q=$("homeQuery").value.trim();
+  const target=new URL("https://leanclient.app/discover");
+  if(q)target.searchParams.set("q",q);
+  location.assign(target.href);
+});
 const modern=setupV2(io);
 const pad=modern ? launchpad(io,modern) : null;
 const portfolio=setupPortfolio({
-  root:$("portfolioRoot"),
+  root:$("portfolioRoot"),activity:()=>markets.v2History(),
   snapshot:()=>({user,connection,pools,v2:next.state,stakePool,unstakes,unstakesReady,epoch,lsol:LSOL,loadedOnce,readError,stakeError}),
   connect:askWallet,refresh:loadPools,manageV1:address=>openManage(address,"wd"),
   manageV2:(pool,nft)=>modern?.showPosition(pool,nft),

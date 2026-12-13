@@ -64,7 +64,7 @@ label.check input[type=checkbox] {inline-size:19px;flex:0 0 19px;width:19px;heig
 /* Standard launch */
 #newTokenForm {
   gap:18px 26px; margin:26px auto 32px; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);
-  grid-template-areas:"title title" "terms preview" "meta preview" "lock preview" "cta preview";
+  grid-template-areas:"title title" "steps steps" "terms preview" "meta preview" "lock preview" "cta preview";
   align-items:start; max-width:1090px; padding:0;
 }
 #newTokenForm.lc-pending { grid-template-columns:minmax(0,560px); grid-template-areas:"title" "cta"; justify-content:center }
@@ -120,7 +120,7 @@ label.check input[type=checkbox] {inline-size:19px;flex:0 0 19px;width:19px;heig
 .lc-indicators strong {font:670 clamp(17px,1.45vw,21px)/1.23 var(--display);letter-spacing:-.025em}
 .lc-canvas {padding:15px 17px 11px;background:color-mix(in srgb,var(--paper-2) 83%,var(--paper));border-radius:14px}
 .lc-canvas .phead b {font:670 23px/1.1 var(--display);letter-spacing:-.03em;color:var(--accent)}
-.lc-graph {height:clamp(109px,15vh,167px);margin:11px 8px 0;position:relative;color:var(--accent);pointer-events:none}
+.lc-graph {height:clamp(109px,15vh,167px);margin:11px 8px 0;position:relative;color:var(--accent);cursor:crosshair}
 .lc-graph svg {width:100%;height:100%;display:block;overflow:visible}
 .lc-graph>i {position:absolute;display:block;width:12px;height:12px;top:0;border-radius:50%;background:currentColor;transform:translate(-50%,-50%);border:2px solid var(--paper);box-shadow:0 0 0 4px color-mix(in srgb,currentColor 16%,transparent)}
 .lc-graph>span {position:absolute;top:8px;left:0;font-weight:540;color:var(--ink-3);font-size:12px}
@@ -139,7 +139,7 @@ label.check input[type=checkbox] {inline-size:19px;flex:0 0 19px;width:19px;heig
   .lc-picks button {min-height:34px;padding:4px 6px}
 }
 @media(max-width:850px){
-  #newTokenForm {grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "terms" "preview" "meta" "lock" "cta";max-width:580px;margin-top:22px}
+  #newTokenForm {grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "steps" "terms" "preview" "meta" "lock" "cta";max-width:580px;margin-top:22px}
   #newTokenForm .card {order:0}
   #newTokenForm .panel {padding:17px}
   .lc-rail {position:static}
@@ -163,4 +163,32 @@ label.check input[type=checkbox] {inline-size:19px;flex:0 0 19px;width:19px;heig
   #lQuoteOptions {grid-template-columns:repeat(3,minmax(0,1fr))}
   .lc-indicators {grid-template-columns:minmax(0,1fr)}
   .lc-buy h4,.lc-buy output {font-size:14px}
+}
+
+/* Launch steps and simulator. Switching steps never replaces the form. */
+.lc-jumps {grid-area:steps;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;background:var(--paper-2);border-radius:15px;padding:5px}
+.lc-jumps button {padding:10px 4px;min-height:44px;border:1px solid transparent;border-radius:11px;font-size:15px;font-weight:610;letter-spacing:-.01em;color:var(--ink-2);background:none}
+.lc-jumps button:hover {color:var(--accent)}
+.lc-jumps [aria-current] {background:var(--paper);color:var(--accent);border-color:var(--paper-3);box-shadow:0 2px 5px #1439790b}
+.lc-jumps span {display:inline-grid;margin-right:8px;width:23px;height:23px;place-items:center;border-radius:50%;background:var(--paper);font-size:13px}
+.lc-jumps [aria-current] span {background:var(--brand);color:#fff}
+#newTokenForm [tabindex="-1"] {scroll-margin-top:calc(var(--nav) + 16px)}
+#newTokenForm .lc-trial {display:flex;align-items:center;gap:12px}
+.lc-trial .lc-unit {min-width:0;flex:1}
+#lTrial {font-size:16px;height:42px}
+.lc-graph.lc-outside i,.lc-graph.lc-outside path[stroke-dasharray] {display:none}
+#lResearch>*+* {margin-top:12px}
+#lResearchLinks {display:flex;flex-wrap:wrap;gap:10px 16px;font:570 14px/1.45 var(--sans)}
+#lOutline {margin:0;font-size:14px;overflow-wrap:anywhere}
+.lc-pending #lOutline,.lc-pending .lc-step span {display:none}
+#newTokenForm .lc-lock .check:has(#lLock) {border-radius:14px;padding:15px;background:var(--paper-2);border:1px solid var(--paper-3)}
+#newTokenForm .lc-lock .check:has(#lLock:checked) {background:var(--tint);border-color:color-mix(in srgb,var(--accent) 32%,transparent)}
+@media(min-width:851px) {
+  .lc-rail {position:sticky;max-height:calc(100dvh - var(--nav) - 30px);overflow:auto;overscroll-behavior:auto;scrollbar-width:thin}
+}
+@media(max-width:560px) {
+  .lc-jumps button {font-size:13px;display:grid;justify-items:center;gap:4px;padding:7px 0}
+  .lc-jumps span {margin:0}
+  #newTokenForm .lc-trial {flex-wrap:wrap;gap:7px}
+  #lTrial {padding-right:62px}
 }

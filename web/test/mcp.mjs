@@ -94,7 +94,7 @@ assert.equal(about.wrapped_sol_mint, str(amm.WSOL));
 const v1Names = ["about", "list_pools", "get_pool", "quote_swap", "build_swap"];
 const v2Names = ["list_v2_pools", "get_v2_pool", "quote_v2_swap", "build_v2_swap", "preview_v2_launch",
   "get_token", "list_new_pairs", "quote_route", "build_route", "preview_v2_pool", "get_v2_position",
-  "quote_v2_liquidity", "build_v2_liquidity"];
+  "quote_v2_liquidity", "build_v2_liquidity", "get_wallet_portfolio"];
 assert.deepEqual(tools.list().map((t) => t.name), V2_ENABLED ? [...v1Names, ...v2Names] : v1Names);
 assert.deepEqual(about.v2?.tools, V2_ENABLED ? v2Names : undefined);
 if (!V2_ENABLED) for (const name of v2Names) await fails(name, {}, tools, /Unknown tool/);

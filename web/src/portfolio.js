@@ -357,17 +357,49 @@ async function readDayPrices(signal) {
   return response.json();
 }
 
-export function setupPortfolio({root,snapshot,connect,refresh,manageV1,manageV2,extras,
+import { tradingResults } from "./performance.js";
+
+function performancePanel(s,balances,history) {
+  const ledger=v2Ready(s) && !s.readError && tradingResults({
+    feed:history,owner:key(s.user),pools:s.v2.pools,held:balances
+  });
+  const heading=title("V2 trading results",link("#pairs","Explore pairs"));
+  if (!ledger) return panel("results",heading,empty("Trade history is unavailable. Refresh to check again."));
+  const {results,recent,partial}=ledger;
+  const unit=(n,d,signed=false)=>{
+    if (n==null) return "—";
+    const digits=String(n<0n ? -n : n).padStart(d+1,"0");
+    const frac=d ? digits.slice(-d).replace(/0+$/,"") : "";
+    return (n<0n?"−":n>0n&&signed?"+":"")+(d?digits.slice(0,-d):digits)+(frac?"."+frac:"");
+  };
+  const rows=results.map(r=>`<div class="pf-result">
+    <div><b>${label(r.base)} / ${label(r.quote)}</b><small>${copy(r.id,"pool address")} · ${r.count} trade${r.count===1?"":"s"}</small></div>
+    ${r.missing?'<div class="pf-gap">Basis unavailable. Trade history or matching wallet balances are incomplete.</div>':
+      `<div><small>Open cost</small>${unit(r.cost,r.qd)}</div>
+       <div><small>Realized P&amp;L</small>${unit(r.realized,r.qd,true)}</div>
+       <div><small>Unrealized P&amp;L</small>${unit(r.unrealized,r.qd,true)}</div>`}
+    </div>`).join("");
+  const trades=recent.slice(0,20).map(t=>`<div class="pf-trade">
+    <span>${t.side==="buy"?"Bought":"Sold"} ${unit(t.size,t.bd)} ${label(t.base)} for ${unit(t.value,t.qd)} ${label(t.quote)}</span>
+    <a class="pf-action" href="https://solscan.io/tx/${t.sig}" target="_blank" rel="noopener noreferrer">${new Date(t.time*1000).toLocaleString()} ↗</a>
+    </div>`).join("");
+  return panel("results",heading,(partial?'<p class="pf-note">Partial history. Some trades may be missing or delayed.</p>':"")+
+    (rows?rows+`<p class="pf-explainer">Amounts in each pair’s quote token. Estimates use average cost on finalized Lean v2 swaps through ${new Date(ledger.through*1000).toLocaleString()}. Open P&amp;L uses a full-size sell quote when available. Excludes network fees, transfers and other venues.</p>
+    <details class="pf-history"><summary>Recent swaps (${Math.min(20,recent.length)})</summary>${trades}</details>`:
+    empty("No swaps for this wallet in the available v2 history.")));
+}
+
+export function setupPortfolio({activity,root,snapshot,connect,refresh,manageV1,manageV2,extras,
                                  read = readHoldings, updatePrices = priceAssets, dayPrices = readDayPrices}) {
   let visible = false, owner = null, reader = null;
-  let reviewMarkup, pricesJob, feed, balances, at, current, baseline, expanded = false, walletJob, extrasJob, timer, lastMarkup;
+  let history, reviewMarkup, pricesJob, feed, balances, at, current, baseline, expanded = false, walletJob, extrasJob, timer, lastMarkup;
   const el = selector => root.querySelector(selector);
   const matches = s => visible && owner === key(s.user) && reader === s.connection;
 
   function reset() {
     walletJob?.abort(); extrasJob?.abort(); pricesJob?.abort();
     walletJob = extrasJob = null;
-    reviewMarkup = owner = reader = feed = balances = at = current = baseline = lastMarkup = null;
+    history = reviewMarkup = owner = reader = feed = balances = at = current = baseline = lastMarkup = null;
     expanded = false;
     clearTimeout(timer);
     root.replaceChildren();
@@ -424,13 +456,15 @@ export function setupPortfolio({root,snapshot,connect,refresh,manageV1,manageV2,
     if (!owner || !balances || !matches(s)) return;
     current = portfolioData(s,balances);
     const body = el(".pf-body"), details = body.querySelector("details");
-    const open = details?.open;
+    const open = details?.open, swapsOpen = body.querySelector(".pf-history")?.open;
     const previous = document.activeElement;
     const focusIndex = [...body.querySelectorAll("button,summary")].indexOf(previous);
-    const markup = summary(current,at)+holdings(current,baseline,expanded,feed)+liquidity(s,current)+
+    const markup = summary(current,at)+holdings(current,baseline,expanded,feed)+
+      (activity ? performancePanel(s,balances,history) : "")+liquidity(s,current)+
       `<div class="pf-grid">${stake(s,current)}${launches(s,current)}</div>`;
     if (markup === lastMarkup) return;
     body.innerHTML = lastMarkup = markup;
+    if (swapsOpen) body.querySelector(".pf-history")?.setAttribute("open","");
     if (open) body.querySelector("details").open = true;
     if (focusIndex >= 0) body.querySelectorAll("button,summary")[focusIndex]?.focus({preventScroll:true});
     guardIcons(body);
@@ -456,6 +490,12 @@ export function setupPortfolio({root,snapshot,connect,refresh,manageV1,manageV2,
       void Promise.resolve().then(()=>dayPrices(dayJob.signal)).then(result=>{
         if (dayJob.signal.aborted || !valid()) return;
         feed=result;
+        paint();
+      }).catch(()=>{});
+      history=null;
+      if (activity) void Promise.resolve().then(activity).then(data=>{
+        if (dayJob.signal.aborted || !valid()) return;
+        history=data;
         paint();
       }).catch(()=>{});
       const result = await read(reader,s.user);

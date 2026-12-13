@@ -6,6 +6,7 @@
 // rate one person at the page needs. It is not an open RPC proxy.
 const UPSTREAM = process.env.HELIUS_RPC_URL || process.env.MAINNET_RPC_URL || process.env.RPC_URL || "https://api.mainnet-beta.solana.com";
 import { createHash, verify as verifySignature } from "node:crypto";
+import {PublicKey} from "@solana/web3.js";
 import {receiptPacket,receiptScan,receiptSimulation} from "../src/presaleWire.js";
 import { jupiterPacket } from "../src/routeRelay.js";
 import { V2_ENABLED, V2_PROGRAM, v2AccountScan, v2PageCall, v2Frame, v2LaunchPacket, v2AtomicLaunch, v2LaunchV1, v2HookPacket, v2Simulation } from "../src/v2deployment.js";
@@ -18,7 +19,7 @@ const ALLOWED = new Set([
   ...(V2_ENABLED ? ["getGenesisHash","simulateTransaction"] : []),
   "getProgramAccounts", "getMultipleAccounts", "getAccountInfo", "getBalance", "getLatestBlockhash",
   "getMinimumBalanceForRentExemption", "getBlockHeight", "getSignatureStatuses", "sendTransaction",
-  "getTokenAccountBalance", "getSlot", "getTokenAccountsByOwner", "getEpochInfo",
+  "getTokenLargestAccounts", "getTokenAccountBalance", "getSlot", "getTokenAccountsByOwner", "getEpochInfo",
 ]);
 const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 // lSOL's stake pool: a stake-pool program call is passed on when the transaction names this pool
@@ -139,12 +140,30 @@ async function readUpstream(id, method, params) {
   return { envelope, payload };
 }
 
+// MCP gets only finalized wallet reads for a canonical public address. The
+// page relay's separate method policy stays unchanged.
+function portfolioRead(method, params) {
+  if (method !== "getBalance" && method !== "getTokenAccountsByOwner") return false;
+  const [owner, filter, config] = params;
+  if (typeof owner !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(owner)) return false;
+  try { if (new PublicKey(owner).toBase58() !== owner) return false; }
+  catch { return false; }
+  const exact = (o, keys) => o && typeof o === "object" && !Array.isArray(o) &&
+    Object.keys(o).length === keys.length && keys.every(k => Object.hasOwn(o, k));
+  if (method === "getBalance") return params.length === 2 &&
+    exact(filter, ["commitment"]) && filter.commitment === "finalized";
+  return params.length === 3 && exact(filter, ["programId"]) &&
+    ["TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"].includes(filter.programId) &&
+    exact(config, ["encoding", "commitment"]) && config.encoding === "jsonParsed" && config.commitment === "finalized";
+}
+
 // The legacy index relay lacks the network and program reads needed for v2.
-// This server-only entry point accepts four constrained reads and no writes.
+// This server-only entry point accepts constrained reads and no writes.
 async function readV2ForTools(req, method, params) {
   if (!V2_ENABLED || !Array.isArray(params)) throw Error("Read unavailable");
   const [keys, config] = params;
   const allowed = (method === "getGenesisHash" && !params.length) ||
+    portfolioRead(method, params) ||
     (method === "getProgramAccounts" && v2AccountScan(params)) ||
     (method === "getMultipleAccounts" && params.length === 2 &&
       Array.isArray(keys) && keys.length > 0 && keys.length <= 96 &&
@@ -184,6 +203,15 @@ export default async function handler(req, res) {
   if (!body || Array.isArray(body) || typeof body.method !== "string") return refuse(res, null, "one JSON-RPC request at a time");
   const { method, params = [], id } = body;
   if (!Array.isArray(params)) return refuse(res, id, "expected an array of parameters");
+  if (method === "getTokenLargestAccounts") {
+    const [mint,opts] = params;
+    let ok = false;
+    try {
+      ok = params.length===2 && typeof mint==="string" && mint.length<=44 &&
+        new PublicKey(mint).toBase58()===mint && opts?.commitment==="finalized" && Object.keys(opts).length===1;
+    } catch {}
+    if (!ok) return refuse(res, id, "Expected one mint and finalized commitment");
+  }
   if (method === "getGenesisHash" && params.length !== 0) return refuse(res, id, "Genesis check takes no parameters");
   if (!ALLOWED.has(method)) return refuse(res, id, `${method} is not passed on here`);
   const ip = clientIp(req);

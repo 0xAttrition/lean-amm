@@ -1,0 +1,177 @@
+/* Discover uses the existing AMM typography, token icons and day/night palette. */
+#discoverRoot {
+  --dc-gap:18px; --dc-pad:clamp(18px,2.1vw,26px);
+  font-variant-numeric:tabular-nums;
+}
+#discoverRoot :is(.dc-header,.dc-heading,.dc-line,.dc-search,.dc-sync,.dc-tabs,.dc-pair,.dc-details,.dc-association,.dc-sale-bottom) {
+  display:flex; align-items:center; gap:10px; min-width:0;
+}
+#discoverRoot :is(.dc-header,.dc-heading,.dc-line,.dc-sale-bottom) {justify-content:space-between}
+#discoverRoot .dc-header {margin:10px 0 22px}
+#discoverRoot h1 {font-size:clamp(36px,4vw,48px);letter-spacing:-.045em;line-height:1}
+#discoverRoot .dc-header p {margin:10px 0 0;color:var(--ink-3)}
+#discoverRoot :is(.dc-sync,.dc-search) svg {
+  width:20px;height:20px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.85;fill:none;flex:none
+}
+#discoverRoot .dc-sync {
+  font-size:14px;border-radius:11px;background:var(--paper);border:1px solid var(--edge);
+  padding:10px 14px;color:var(--ink-2);gap:8px;flex:none;
+}
+#discoverRoot .dc-sync:disabled {opacity:.65;cursor:progress}
+#discoverRoot .dc-sync:enabled:hover {color:var(--accent);border-color:var(--accent)}
+#discoverRoot .dc-search {
+  border:1px solid var(--edge);border-radius:15px;background:var(--paper);padding:0 18px;
+  color:var(--ink-3);box-shadow:var(--shade);gap:14px;
+}
+#discoverRoot .dc-search svg {color:var(--accent);width:23px;height:23px}
+#discoverRoot .dc-search:focus-within {border-color:var(--accent);box-shadow:0 0 0 3px var(--tint)}
+#discoverRoot .dc-search input {
+  width:100%;flex:1;min-width:0;padding:18px 0;font-size:17px;background:none;border:0;outline:0;
+  box-shadow:none;color:var(--ink);border-radius:0;
+}
+#discoverRoot .dc-search input::placeholder {color:var(--ink-3);opacity:1}
+#discoverRoot .dc-search input::-webkit-search-cancel-button {-webkit-appearance:none}
+#discoverRoot .dc-search kbd {
+  padding:2px 9px;background:var(--paper-2);border:1px solid var(--paper-3);border-radius:7px;font:500 15px var(--mono);
+}
+#discoverRoot .dc-search button {color:var(--accent);padding:8px 0 8px 6px;font-size:14px}
+#discoverRoot .dc-tabs {margin:17px 0 20px;flex-wrap:wrap;gap:5px}
+#discoverRoot .dc-tabs button {
+  border-radius:10px;color:var(--ink-2);display:inline-flex;gap:7px;align-items:center;
+  padding:9px 16px;font-weight:600;font-size:14px;min-height:39px
+}
+#discoverRoot .dc-tabs button:hover {color:var(--accent);background:var(--tint)}
+#discoverRoot .dc-tabs button[aria-pressed=true] {background:var(--ink);color:var(--paper)}
+#discoverRoot .dc-tabs span {font-size:12px;font-weight:500;opacity:.8}
+#discoverRoot .dc-tabs span:empty,#discoverRoot .dc-feedback:empty {display:none}
+#discoverRoot .dc-feedback {margin:-2px 0 16px;color:var(--ink-3);font-size:14px}
+#discoverRoot .dc-panels {
+  display:grid;grid-template-columns:minmax(0,1.68fr) minmax(0,1fr);gap:var(--dc-gap);align-items:stretch;
+}
+#discoverRoot .dc-panels.dc-wide,#discoverRoot .dc-panels:has(>.dc-panel:only-child) {grid-template-columns:minmax(0,1fr)}
+#discoverRoot .dc-panel {
+  min-width:0;border-radius:18px;border:1px solid var(--edge);padding:var(--dc-pad);
+  background:var(--paper);box-shadow:var(--shade);overflow-wrap:anywhere;font-size:15px;line-height:1.4;
+}
+#discoverRoot .dc-markets {background:linear-gradient(164deg,var(--tint),var(--paper) 27%)}
+#discoverRoot .dc-heading {margin-bottom:13px;flex-wrap:wrap}
+#discoverRoot h2 {font-size:23px;letter-spacing:-.03em}
+#discoverRoot .dc-heading a,#discoverRoot .dc-more {font-size:14px;color:var(--accent)}
+#discoverRoot .dc-arrow {display:inline-block;margin-left:3px;transition:transform .14s}
+#discoverRoot a:hover .dc-arrow,#discoverRoot .dc-more:hover .dc-arrow {transform:translateX(3px)}
+#discoverRoot .dc-more {padding:10px 0 0;min-height:38px;width:100%;text-align:left}
+#discoverRoot .dc-more:hover {text-decoration:underline}
+#discoverRoot .dc-note {color:var(--ink-3);font-size:13px;line-height:1.53;margin-top:13px}
+#discoverRoot .dc-item {border-top:1px solid var(--paper-3);padding:14px 0}
+#discoverRoot .dc-item:last-of-type {border-bottom:1px solid var(--paper-3)}
+#discoverRoot :is(.dc-item a,a.dc-item) {color:var(--ink)}
+#discoverRoot :is(.dc-item a:hover,a.dc-item:hover) {color:var(--accent);text-decoration:none}
+#discoverRoot :is(.dc-item a:hover,a.dc-item:hover) b {color:var(--accent)}
+#discoverRoot .dc-item a.dc-related,#discoverRoot .dc-evidence a {font-size:13px;color:var(--accent)}
+#discoverRoot .dc-item a.dc-related:hover,#discoverRoot .dc-evidence a:hover {text-decoration:underline}
+#discoverRoot .dc-item small,#discoverRoot .dc-details,#discoverRoot .dc-sale-bottom,
+#discoverRoot .dc-muted,#discoverRoot .dc-association,#discoverRoot .dc-caption {
+  color:var(--ink-3);font-weight:500;font-size:13px;line-height:1.45;
+}
+#discoverRoot .dc-details,#discoverRoot .dc-sale-bottom {gap:5px 12px;flex-wrap:wrap;margin-top:7px}
+#discoverRoot .dc-details span {min-width:0}
+#discoverRoot .dc-item small {display:block;margin-top:3px}
+#discoverRoot :is(.dc-item,.dc-market,.dc-pair,.dc-line)>* {min-width:0}
+#discoverRoot .dc-market {
+  display:grid;align-items:center;gap:11px;grid-template-columns:22px minmax(0,1.7fr) minmax(0,1fr) minmax(0,.81fr) minmax(0,1.07fr);
+}
+#discoverRoot .dc-caption {padding:5px 0 11px;font-size:12px}
+#discoverRoot .dc-caption span:nth-child(n+3),#discoverRoot .dc-amount,#discoverRoot .dc-end,#discoverRoot .dc-program-link {text-align:right}
+#discoverRoot .dc-program-link {font-size:13px}
+#discoverRoot .dc-star {font-size:21px;font-weight:500;color:var(--ink-3);padding:6px 0}
+#discoverRoot .dc-star[aria-pressed=true],#discoverRoot .dc-star:hover {color:var(--accent)}
+#discoverRoot .dc-pair {gap:11px}
+#discoverRoot .dc-pair b span {font-size:13px;color:var(--ink-3);font-weight:500}
+#discoverRoot .dc-pair .ticon {height:30px;width:30px}
+#discoverRoot .dc-pair b,#discoverRoot .dc-pair small {display:block}
+#discoverRoot .dc-pair small span {white-space:nowrap}
+#discoverRoot .dc-pair small {font-size:12px}
+#discoverRoot .dc-pair b {text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#discoverRoot .dc-amount b {font-size:14px}
+#discoverRoot .dc-amount small.dc-good {color:var(--ok)}
+#discoverRoot .dc-amount small.dc-bad {color:var(--bad)}
+#discoverRoot .dc-item .dc-warn,#discoverRoot .dc-warn {color:var(--warn)}
+#discoverRoot .dc-meter {display:block;margin:6px 0 3px auto;width:min(64px,100%);background:var(--paper-3);border-radius:8px}
+#discoverRoot .dc-meter i {display:block;background:var(--accent);height:4px;border-radius:inherit}
+#discoverRoot .dc-evidence {display:grid;justify-items:end;gap:1px}
+#discoverRoot .dc-evidence small {font-size:12px;margin:0}
+#discoverRoot .dc-evidence a.dc-receipt {font-size:12px}
+#discoverRoot .dc-sale progress {
+  display:block;appearance:none;background:var(--paper-3);accent-color:var(--accent);
+  width:100%;height:6px;border:0;border-radius:4px;margin:10px 0;overflow:hidden;
+}
+#discoverRoot progress::-webkit-progress-bar {background:var(--paper-3)}
+#discoverRoot progress::-webkit-progress-value {background:var(--accent)}
+#discoverRoot progress::-moz-progress-bar {background:var(--accent)}
+#discoverRoot .dc-association {gap:7px;margin-top:8px;flex-wrap:wrap}
+#discoverRoot .dc-association .dc-evidence {display:flex;align-items:center;gap:3px 8px;flex-wrap:wrap}
+#discoverRoot .dc-tag {
+  display:inline-block;font-size:12px;font-weight:600;color:var(--accent);background:var(--tint);
+  padding:4px 8px;line-height:1.25;border-radius:7px;
+}
+#discoverRoot .dc-sale .dc-tag {flex:none}
+#discoverRoot .dc-tag.dc-plain {color:var(--ink-2);background:var(--paper-2)}
+#discoverRoot .dc-tag.dc-positive {color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--paper))}
+#discoverRoot .dc-tag.dc-alert {color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--paper))}
+#discoverRoot .dc-record {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px}
+#discoverRoot .dc-mark {
+  flex:none;width:38px;height:38px;border-radius:10px;color:hsl(var(--h) 60% 43%);
+  background:color-mix(in srgb,currentColor 11%,var(--paper));
+}
+#discoverRoot .dc-vault .dc-end {flex:none;max-width:42%}
+#discoverRoot .dc-vault .dc-end b {display:block;margin-bottom:5px}
+#discoverRoot .dc-creator a {color:var(--accent);font-size:13px;justify-content:start;gap:2px}
+#discoverRoot .dc-creator a span:first-child {display:inline-flex;align-items:center;gap:9px;color:var(--ink);margin-right:auto;font:600 14px var(--mono)}
+#discoverRoot .dc-creator .dc-mark {height:29px;width:29px;border-radius:50%}
+#discoverRoot .dc-creator small {margin-top:8px;color:var(--ink-2)}
+#discoverRoot .dc-zero {grid-column:1/-1;padding-block:58px;text-align:center;color:var(--ink-3)}
+@media(max-width:1110px){
+  #discoverRoot .dc-panels {grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+  #discoverRoot .dc-market {grid-template-columns:22px minmax(0,1.6fr) minmax(0,1fr) minmax(0,.85fr);gap:6px 9px}
+  #discoverRoot .dc-caption span:last-child {display:none}
+  #discoverRoot .dc-program-link {grid-column:2/-1;text-align:left}
+  #discoverRoot .dc-program-link .dc-evidence {display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}
+  #discoverRoot .dc-program-link .dc-evidence::before {content:"Program";color:var(--ink-3)}
+}
+@media(max-width:900px){
+  #discoverRoot .dc-panels {grid-template-columns:minmax(0,1fr)}
+  #discoverRoot .dc-tabs button {padding:8px 12px}
+}
+@media(max-width:620px){
+  #discoverRoot {--dc-gap:14px;--dc-pad:16px}
+  #discoverRoot .dc-header {flex-wrap:wrap;margin:0 0 16px}
+  #discoverRoot .dc-header>div {display:contents}
+  #discoverRoot .dc-header p {order:3;flex-basis:100%;font-size:14px;margin:0}
+  #discoverRoot .dc-search {padding:0 12px;gap:10px;border-radius:13px}
+  #discoverRoot .dc-search input {font-size:16px;padding:14px 0}
+  #discoverRoot .dc-search kbd {display:none}
+  #discoverRoot .dc-tabs {gap:3px;margin:10px 0 14px}
+  #discoverRoot .dc-tabs button {font-size:13px;min-height:36px;padding:6px 10px;gap:5px}
+  #discoverRoot h2 {font-size:20px}
+  #discoverRoot .dc-heading a {font-size:13px}
+  #discoverRoot .dc-panel {font-size:14px;border-radius:16px}
+  #discoverRoot .dc-pair .pairicons {display:none}
+  #discoverRoot .dc-amount b {font-size:13px}
+  #discoverRoot .dc-market {grid-template-columns:19px minmax(0,1.33fr) minmax(0,1fr) minmax(0,.75fr);gap:8px}
+  #discoverRoot .dc-pair b {white-space:normal}
+  #discoverRoot .dc-caption {font-size:11px}
+  #discoverRoot .dc-record {gap:9px}
+  #discoverRoot .dc-record .dc-end {max-width:124px}
+}
+@media(max-width:410px){
+  #discoverRoot .dc-record .dc-mark {display:none}
+  #discoverRoot .dc-record {grid-template-columns:minmax(0,1fr) auto}
+  #discoverRoot .dc-market {grid-template-columns:19px minmax(0,1.42fr) minmax(0,1fr)}
+  #discoverRoot .dc-caption span:nth-child(4) {display:none}
+  #discoverRoot .dc-market .dc-amount:nth-child(4) {grid-column:2/-1;display:flex;align-items:center;gap:8px}
+  #discoverRoot .dc-market .dc-amount:nth-child(4)::before {content:"24h vol.";font-size:13px;color:var(--ink-3)}
+  #discoverRoot .dc-meter {margin:0;width:50px}
+  #discoverRoot .dc-heading {gap:5px}
+  #discoverRoot .dc-header p {max-width:34ch}
+  #discoverRoot .dc-search input::placeholder {font-size:14px}
+}

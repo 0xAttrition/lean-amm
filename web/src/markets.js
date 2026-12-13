@@ -1,6 +1,8 @@
 import { createChart, CrosshairMode } from "lightweight-charts";
 import { bindPresales } from "./presales.js";
 import { createMarketData } from "./marketData.js";
+import { setupInsights } from "./marketInsights.js";
+import { setupAlerts } from "./priceAlerts.js";
 import { mountChecks } from "./verification.js";
 import * as tokens from "./tokens.js";
 import { icon,guardIcons } from "./picker.js";
@@ -38,6 +40,24 @@ function onPress(id,prop,active) {
   for(const el of $(id).querySelectorAll("[data-"+prop+"]")) el.setAttribute("aria-pressed",String(el.dataset[prop]===String(active)));
 }
 
+// Use exact matching candles only. Counts describe recent reported swaps,
+// never the visitor's wallet activity or the direction of the price bar.
+export function tradeMarkers(trades,times,interval,side,up,down) {
+  const groups=new Map();
+  for(const t of trades){
+    if(!Number.isSafeInteger(t.time)||!["buy","sell"].includes(t.side)||side&&side!==t.side)continue;
+    const time=Math.floor(t.time/interval)*interval;
+    if(!times.has(time))continue;
+    const bucket=groups.get(time)||{time,buy:0,sell:0};
+    bucket[t.side]++;
+    groups.set(time,bucket);
+  }
+  return [...groups.values()].sort((a,b)=>a.time-b.time).slice(-18).flatMap(({time,buy,sell})=>[
+    ...(buy?[{time,position:"belowBar",shape:"arrowUp",color:up,size:1,id:time+"-buy",text:buy>1?String(buy):""}]:[]),
+    ...(sell?[{time,position:"aboveBar",shape:"arrowDown",color:down,size:1,id:time+"-sell",text:sell>1?String(sell):""}]:[])
+  ]);
+}
+
 export function orderedPairs(rows,opts) {
   const {text,quote,version,field,asc,stars,list}=opts;
   const q=text.trim().toLowerCase();
@@ -51,16 +71,46 @@ export function orderedPairs(rows,opts) {
     });
 }
 
-export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMarket,legacyProgram}) {
+export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMarket,legacyProgram,refreshMarkets}) {
   const service=createMarketData({api,connection});
+  const insights=setupInsights(document.querySelector("#view-token .tk-stats"),connection);
+  const alerts=setupAlerts({store,service,pools,refreshMarkets});
+  let showTrades=store.get("amm.chart.markers","on")!=="off";
+  const tools=document.createElement("div");
+  tools.className="mt-trade-tools";
+  tools.innerHTML=`<button type="button" class="mt-markers" aria-pressed="${showTrades}" title="Latest 18 candle times in the recent trade sample. Numbers count trades on that side."><span aria-hidden="true">↑</span> Buys <span aria-hidden="true">↓</span> Sells</button>
+    <span class="mt-time" role="status"></span><button type="button" class="mt-refresh">Refresh</button>`;
+  $("ckValues").before(tools);
+  const markerToggle=tools.querySelector(".mt-markers"),refreshButton=tools.querySelector(".mt-refresh"),feedTime=tools.querySelector(".mt-time");
+  markerToggle.onclick=()=>{
+    showTrades=!showTrades;store.set("amm.chart.markers",showTrades?"on":"off");
+    markerToggle.setAttribute("aria-pressed",String(showTrades));markTrades();
+  };
+  refreshButton.onclick=async()=>{
+    refreshButton.disabled=true;
+    try{if(refreshMarkets)await refreshMarkets();else if(detail)refresh(detail.pair.base);}
+    catch{feedTime.textContent="Update unavailable";}
+    finally{refreshButton.disabled=false;}
+  };
+  window.addEventListener("storage",e=>{
+    if(e.key!=="amm.favorites")return;
+    try{
+      const values=JSON.parse(e.newValue||"[]");
+      if(!Array.isArray(values))return;
+      opts.stars=new Set(values.filter(tokens.isAddress).slice(-500));paint();favorite();
+    }catch{}
+  });
   let saved=[];
   try{const s=JSON.parse(store.get("amm.favorites","[]"));if(Array.isArray(s))saved=s.filter(tokens.isAddress).slice(-500);}catch{}
   const opts={text:"",quote:"",version:"",field:"createdAt",asc:false,stars:new Set(saved),list:false,limit:40};
   let rows=[],syncing=null,updated=0,cacheKey="",generation=0,detail=null,side="",mode="candles",unit="price",interval=300,series=null,chart=null,chartKey="",lastChart=null;
   function star(id){
+    if(!tokens.isAddress(id))return false;
     opts.stars.has(id)?opts.stars.delete(id):opts.stars.add(id);
-    store.set("amm.favorites",JSON.stringify([...opts.stars].slice(-500)));
+    if(opts.stars.size>500)opts.stars.delete(opts.stars.values().next().value);
+    store.set("amm.favorites",JSON.stringify([...opts.stars]));
     paint();favorite();
+    return opts.stars.has(id);
   }
   function favorite(){
     const active=detail && opts.stars.has(detail.pair.id);
@@ -75,7 +125,7 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
     opts.quote=select.value;
     const data=orderedPairs(rows,opts);
     $("pairCount").textContent=data.length+" pair"+(data.length===1?"":"s")+(syncing?" · updating":"");
-    $("pairSaved").textContent=opts.list?"★ Saved":"☆ Saved";
+    $("pairSaved").textContent=(opts.list?"★ Saved":"☆ Saved")+(opts.stars.size?" · "+opts.stars.size:"");
     $("pairSaved").setAttribute("aria-pressed",String(opts.list));
     onPress("pairSort","sort",opts.field);
     const h=col.map(([field,name])=>`<div role="columnheader" aria-sort="${field===opts.field?opts.asc?'ascending':'descending':'none'}"><button data-sort="${field}">${name} ${field===opts.field?opts.asc?"↑":"↓":""}</button></div>`).join("");
@@ -140,6 +190,10 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
     if(syncing)await syncing;
     if(cacheKey!==pools().map(p=>String(p.address)).sort().join(","))return update();
   }
+  async function snapshot(){
+    await update();
+    return service.pairs(pools()).map(p=>({...p,saved:opts.stars.has(p.id)}));
+  }
   function current(mint){
     const q=new URLSearchParams(location.search),pin=q.get("pool")||q.get("market");
     const pairs=service.pairs(pools());
@@ -148,6 +202,28 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
     return {p,candidates,pin};
   }
 
+  function markTrades(){
+    const recent=detail?.history?.trades||[];
+    markerToggle.disabled=!recent.length||!series;
+    if(!series||!lastChart)return;
+    const {bars,up,down}=lastChart;
+    const sample=recent.filter(t=>!side||side===t.side).slice(0,70);
+    series.main.setMarkers(showTrades?tradeMarkers(sample,bars,interval,side,up,down):[]);
+  }
+  function selectBar(time){
+    if(!lastChart?.bars.has(time))return;
+    for(const el of $("tkTradeRows").querySelectorAll("[data-time]"))
+      el.classList.toggle("mt-active",Number(el.dataset.time)===time);
+    lastChart.legend(lastChart.bars.get(time));
+  }
+  $("tkTradeRows").onclick=e=>{
+    const time=Number(e.target.closest("[data-bar]")?.dataset.bar);
+    if(!chart||!lastChart?.bars.has(time))return;
+    const i=[...lastChart.bars.keys()].indexOf(time);
+    chart.timeScale().setVisibleLogicalRange({from:i-14,to:i+6});
+    selectBar(time);
+    $("chart").scrollIntoView({block:"center"});
+  };
   function trades(){
     onPress("mkTradesFilter","side",side);
     const rec=detail?.history;
@@ -155,13 +231,15 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
     $("tkTradeRows").innerHTML=items.map(t=>{
       const buy=t.side==="buy",sell=t.side==="sell";
       const link=/^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(t.sig) ? `<a href="https://solscan.io/tx/${t.sig}" target="_blank" rel="noopener noreferrer" aria-label="Open trade on Solscan">${esc(t.sig.slice(0,5))} ↗</a>`:"—";
-      return `<tr><td title="${new Date(t.time*1000).toLocaleString()}">${age(t.time)}</td><td class="${buy?"good":sell?"bad":""}">${buy?"Buy":sell?"Sell":"—"}</td><td class="r">${esc(px(t.price,rec.currency))}</td><td class="r">${amount(t.amount)}</td><td class="r">${esc(px(t.total,rec.currency))}</td><td class="r">${link}</td></tr>`;
+      const bucket=Math.floor(t.time/interval)*interval;
+      const time=rec.candles.some(b=>b.time===bucket)?`<button type="button" data-bar="${bucket}" aria-label="Locate trade at ${new Date(t.time*1000).toISOString()} on chart">${age(t.time)}</button>`:age(t.time);
+      return `<tr data-time="${bucket}"><td title="${new Date(t.time*1000).toLocaleString()}">${time}</td><td class="${buy?"good":sell?"bad":""}">${buy?"Buy":sell?"Sell":"—"}</td><td class="r">${esc(px(t.price,rec.currency))}</td><td class="r">${amount(t.amount)}</td><td class="r">${esc(px(t.total,rec.currency))}</td><td class="r">${link}</td></tr>`;
     }).join("") || `<tr><td colspan="6" class="mk-empty">${!rec?"Reading trades…":(rec.unavailable||rec.tradesUnavailable)?"Recent trades are unavailable.":side?"No matching trades in this sample.":"No recent trades in this sample."}</td></tr>`;
   }
-  $("mkTradesFilter").onclick=e=>{const b=e.target.closest("[data-side]");if(b){side=b.dataset.side;trades();}};
+  $("mkTradesFilter").onclick=e=>{const b=e.target.closest("[data-side]");if(b){side=b.dataset.side;trades();markTrades();}};
   function reset(){
     chart?.remove();chart=null;series=null;lastChart=null;chartKey="";
-    $("ckValues").textContent="";
+    $("ckValues").textContent="";markerToggle.disabled=true;
   }
   function empty(text){
     reset();$("chart").innerHTML=`<div class="chart-empty"><span>${esc(text)}</span></div>`;
@@ -174,6 +252,10 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
     if(!detail)return;
     const p=detail.pair,h=detail.history;
     showChecks(p.base,p);
+    alerts.select(p);insights(p.base,pools(),p.id);
+    feedTime.textContent=!h?"Loading…":h.unavailable?"Unavailable":h.stale?"Cached prices":h.through?"Through "+new Date(h.through*1000).toLocaleTimeString():
+      h.sampled?"Read "+new Date(h.sampled).toLocaleTimeString():"";
+    feedTime.title=h?.through?new Date(h.through*1000).toLocaleString():"";
     const usdHistory=h?.currency==="USD";
     const currency=h?.currency || (known(p.price)?"USD":p.quote);
     const end=h?.candles?.at(-1)?.close;
@@ -236,6 +318,7 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
       const volume=chart.addHistogramSeries({priceScaleId:"volume",priceFormat:{type:"volume"},lastValueVisible:false,priceLineVisible:false});
       volume.priceScale().applyOptions({scaleMargins:{top:0.84,bottom:0}});
       series={main,volume};
+      chart.subscribeClick(param=>selectBar(param.time));
       chart.subscribeCrosshairMove(param=>{
         if(!lastChart)return;
         const i=lastChart.bars.get(param.time)||lastChart.last;
@@ -244,13 +327,13 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
     }
     const legend=b=>{
       if(!b)return;
-      $("ckValues").innerHTML=[["O",b.open],["H",b.high],["L",b.low],["C",b.close],["Vol",b.volume]].map(([l,n])=>`<span>${l} <b class="${color(b.close-b.open)}">${l==="Vol"?amount(n):formatter(n)}</b></span>`).join("");
+      $("ckValues").innerHTML='<span>'+new Date(b.time*1000).toISOString().slice(5,16).replace("T"," ")+" UTC</span>"+[["O",b.open],["H",b.high],["L",b.low],["C",b.close],["Vol",b.volume]].map(([l,n])=>`<span>${l} <b class="${color(b.close-b.open)}">${l==="Vol"?amount(n):formatter(n)}</b></span>`).join("");
     };
     const first=!lastChart;
-    lastChart={bars:new Map(bars.map(b=>[b.time,b])),last:bars.at(-1),legend};
+    lastChart={bars:new Map(bars.map(b=>[b.time,b])),last:bars.at(-1),legend,up,down};
     series.main.setData(mode==="line"?bars.map(b=>({time:b.time,value:b.close})):bars.map(({time,open,high,low,close})=>({time,open,high,low,close})));
     series.volume.setData(bars.filter(b=>known(b.volume)&&b.volume>=0).map(b=>({time:b.time,value:b.volume,color:(b.close>=b.open?up:down)+"50"})));
-    legend(lastChart.last);
+    markTrades();legend(lastChart.last);
     if(first){
       const few=bars.length<14;
       chart.timeScale().setVisibleLogicalRange(few?{from:-4,to:bars.length+3}:
@@ -263,7 +346,7 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
     if(!selection.p)showChecks(mint,null);
     if(!detail || detail.pair.base!==mint || detail.pair.id!==selection.p?.id){
       onPress("mkTradesFilter","side","");
-      side="";detail=null;favorite();
+      side="";detail=null;favorite();alerts.select(null);insights(mint,pools());feedTime.textContent="";
       empty("Loading market…");
       $("mkDetails").hidden=$("mkVenue").hidden=$("tkBond").hidden=true;
       for(const n of ["tkPrice","tkMcap","tkVolume","tkTrades","tkLiq"])$(n).textContent="—";
@@ -291,12 +374,13 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
       stats();nativeInfo(p);
       const old=detail.history;
       const data=service.history(p,interval).catch(()=>null);
-      syncing.then(()=>{if(!stale()&&detail){detail.pair=current(mint).p||p;stats();}});
+      const sameMarket=()=>current(mint).candidates.find(row=>row.id===p.id)||p;
+      syncing.then(()=>{if(!stale()&&detail){detail.pair=sameMarket();stats();}});
       const result=await data;if(stale())return;
       if(!result || result.unavailable && old?.candles?.length){
-        if(old?.candles?.length){$("mkSource").textContent="Refresh unavailable · showing last sample";return;}
+        if(old?.candles?.length){old.stale=true;feedTime.textContent="Cached prices";$("mkSource").textContent="Refresh unavailable · showing last sample";return;}
       }
-      detail.pair=current(mint).p||p;
+      detail.pair=sameMarket();
       detail.history=result||{candles:[],trades:[],currency:"USD",unavailable:true};
       trades();draw();
     };
@@ -317,7 +401,7 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
   };
   $("ckFit").onclick=()=>chart?.timeScale().fitContent();
   new MutationObserver(()=>{if(detail&&!$("view-token").hidden)draw();}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
-  function close(){generation++;reset();detail=null;}
+  function close(){generation++;reset();detail=null;alerts.select(null);insights(null);}
   // Reuse price, volume and candle caches from the pair explorer. No
   // background market polling on the AMM-only page or below a closed tab.
   const front=document.documentElement.hasAttribute("data-client");
@@ -411,5 +495,5 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
         {rootMargin:"140px"}).observe($("lcMarkets"));
     }else visible=true;
   }
-  return {update,refresh,current,close,home};
+  return {update,refresh,current,close,home,snapshot,toggleSaved:star,v2History:service.v2History,tick:opts=>alerts.tick(opts).catch(()=>{})};
 }

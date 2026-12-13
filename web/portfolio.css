@@ -198,3 +198,16 @@
   #portfolioRoot .pf-review div {width:100%}
   #portfolioRoot .pf-review button {flex:1 1 auto;min-height:40px}
 }
+
+.pf-result,.pf-trade {display:grid;gap:14px;align-items:center;border-top:1px solid var(--paper-3);overflow-wrap:anywhere;padding:16px 0}
+.pf-result {grid-template-columns:1.25fr repeat(3,1fr);font-size:16px;font-variant-numeric:tabular-nums}
+.pf-result small {display:block;color:var(--ink-3);font-size:13px;margin-bottom:5px}
+.pf-gap {grid-column:2/-1;color:var(--ink-2);font-size:14px}
+.pf-history {margin-top:16px}
+.pf-history summary {color:var(--accent);cursor:pointer;padding-block:10px}
+.pf-trade {grid-template-columns:1fr auto;font-size:14px}
+@media(max-width:680px){
+  .pf-result {grid-template-columns:repeat(3,minmax(0,1fr));font-size:14px;gap:10px}
+  .pf-result>div:first-child,.pf-gap {grid-column:1/-1}
+  .pf-trade {grid-template-columns:1fr;gap:3px}
+}

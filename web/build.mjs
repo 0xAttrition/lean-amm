@@ -92,7 +92,7 @@ function clientLinks(html) {
 // Keep the output allowlisted. The Lean Client stake entry serves assets under /s/.
 await rm("dist", { recursive:true, force:true });
 await mkdir("dist/s", { recursive:true });
-const shared = ["config.js","theme.js","app.js","logo.svg","lsol.png","shore.svg","style.css","markets.css","verification.css","portfolio.css"];
+const shared = ["config.js","theme.js","app.js","logo.svg","lsol.png","shore.svg","style.css","markets.css","discover.css","trading.css","verification.css","portfolio.css"];
 if (V2_ENABLED) shared.push("v2.css");
 await writeFile("dist/index.html",index);
 for (const f of [...shared,"lsol.json","guide.css","agents.css"]) await copyFile(f, join("dist",f));
