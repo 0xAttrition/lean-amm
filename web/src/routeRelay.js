@@ -2,7 +2,7 @@
 // accept only a complete, canonical page-built v0 Jupiter transaction.
 import { verify } from "node:crypto";
 import { PublicKey, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
-import { check, decodeRoute, JUPITER, packet, readTables, swapInstructions } from "./routePacket.js";
+import { check, decodeRoute, JUPITER, packet, readTables, sameCalls, swapInstructions } from "./routePacket.js";
 
 const exact = (obj,fields) => obj && Object.keys(obj).length === fields.length &&
   fields.every(k => Object.hasOwn(obj,k));
@@ -17,7 +17,7 @@ export async function jupiterPacket(params, simulation, read) {
     const {message:m,signatures} = VersionedTransaction.deserialize(bytes);
     const payer = m.staticAccountKeys[0];
     check(m.header.numRequiredSignatures === 1 && m.header.numReadonlySignedAccounts === 0 &&
-      m.addressTableLookups.length <= 4 && m.compiledInstructions.length <= 9 &&
+      m.addressTableLookups.length <= 4 && m.compiledInstructions.length <= 13 &&
       m.compiledInstructions.filter(i=>m.staticAccountKeys[i.programIdIndex]?.equals(JUPITER)).length === 1);
     if (simulation) {
       check(exact(options,["encoding","commitment","replaceRecentBlockhash","sigVerify","accounts"]) &&
@@ -43,7 +43,7 @@ export async function jupiterPacket(params, simulation, read) {
     check(slip === 0);
     const priority = instructions[1].data[0] === 3 ? Number(instructions[1].data.readBigUInt64LE(1)) : 0;
     const built = packet(payer,swapInstructions(payer,swap,priority),tables,m.recentBlockhash);
-    check(bytes.subarray(65).equals(Buffer.from(built.message.serialize())));
+    check(bytes.subarray(65).equals(Buffer.from(built.message.serialize())) || (!simulation && sameCalls(built.message,m)));
     if (simulation) {
       const approved = [payer,input.account,output.account];
       if (bridge) approved.push(bridge.account);

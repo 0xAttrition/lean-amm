@@ -1,9 +1,9 @@
 import { Buffer } from "buffer";
-import { PublicKey, TransactionInstruction } from "@solana/web3.js";
+import { PublicKey, TransactionInstruction, VersionedTransaction } from "@solana/web3.js";
 import { WSOL, ataOf } from "./amm.js";
 import { readMint } from "./v2accounts.js";
 import { V2_GENESIS } from "./v2deployment.js";
-import { check, decodeRoute, packet, PLACEHOLDER, readTables, swapInstructions, UNITS } from "./routePacket.js";
+import { check, decodeRoute, packet, PLACEHOLDER, readTables, sameCalls, swapInstructions, UNITS } from "./routePacket.js";
 export { viaStakeV2, buildStakeV2 } from "./routeStake.js";
 export { viaPoolsV2, buildPoolsV2 } from "./routePools.js";
 
@@ -237,11 +237,18 @@ export async function buildJupiter(connection,payer,q,priority) {
   return { tx, signers:[], beforeSign:valid };
 }
 
-// Check both the exact serialized v0 message and its sole Ed25519 signature
-// before returning bytes to the application's existing send path.
+// Check the v0 message (exact, or the same calls recompiled by the wallet with
+// only Lighthouse guards appended) and its sole Ed25519 signature before
+// returning bytes to the application's existing send path.
 export async function verifyJupiter(tx, signed) {
-  const bytes = Buffer.from(signed), message = Buffer.from(tx.message.serialize());
-  if (tx.version !== 0 || bytes[0] !== 1 || !bytes.subarray(65).equals(message))
+  const bytes = Buffer.from(signed), message = bytes.subarray(65);
+  let same = false;
+  try {
+    const got = VersionedTransaction.deserialize(bytes);
+    same = Buffer.from(got.serialize()).equals(bytes) && bytes.length <= 1232 &&
+      (message.equals(Buffer.from(tx.message.serialize())) || (got.version === 0 && sameCalls(tx.message,got.message)));
+  } catch {}
+  if (tx.version !== 0 || bytes[0] !== 1 || !same)
     throw Error("The wallet changed the reviewed Jupiter transaction.");
   const api = globalThis.crypto?.subtle;
   if (!api) throw Error("This browser cannot verify the wallet signature.");

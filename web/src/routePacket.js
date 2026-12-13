@@ -174,6 +174,28 @@ export function readTables(keys, rows) {
   });
 }
 
+// Wallets such as Phantom recompile a v0 message before signing (their own key
+// and lookup-table order) and append Lighthouse guard instructions. Compare
+// what each instruction calls: the program, each account (a static key or a
+// table slot) with its signer and writable flags, and the data. Only trailing
+// Lighthouse instructions may be added.
+const LIGHTHOUSE = "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95";
+function calls(m) {
+  const ids = m.staticAccountKeys.map(key), lookups = m.addressTableLookups;
+  for (const l of lookups) ids.push(...l.writableIndexes.map(i=>key(l.accountKey)+"#"+i));
+  for (const l of lookups) ids.push(...l.readonlyIndexes.map(i=>key(l.accountKey)+"#"+i));
+  return m.compiledInstructions.map(ix=>[ids[ix.programIdIndex],
+    ...ix.accountKeyIndexes.map(i=>ids[i]+":"+(+m.isAccountSigner(i))+(+m.isAccountWritable(i))),
+    Buffer.from(ix.data).toString("hex")].join(" "));
+}
+export function sameCalls(reviewed, signed) {
+  const a = calls(reviewed), b = calls(signed);
+  while (b.length > a.length && b.at(-1).startsWith(LIGHTHOUSE+" ")) b.pop();
+  return signed.header.numRequiredSignatures === 1 && signed.recentBlockhash === reviewed.recentBlockhash &&
+    signed.staticAccountKeys[0].equals(reviewed.staticAccountKeys[0]) &&
+    a.length === b.length && a.every((x,i)=>x === b[i]);
+}
+
 export function packet(payer, instructions, tables, recentBlockhash) {
   const message = new TransactionMessage({payerKey:payer,instructions,recentBlockhash}).compileToV0Message(tables);
   const tx = new VersionedTransaction(message);

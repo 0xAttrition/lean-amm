@@ -1,7 +1,7 @@
-// Offline, unsigned fixtures only. No wallet, RPC, or Jupiter service.
+// Offline fixtures only (one fixed test keypair). No real wallet, RPC, or Jupiter service.
 import assert from "node:assert/strict";
-import { AddressLookupTableProgram, PublicKey, SystemProgram, TransactionMessage, Transaction, TransactionInstruction, ComputeBudgetProgram } from "@solana/web3.js";
-import { address,owner } from "./accounts.mjs";
+import { AddressLookupTableProgram, Keypair, VersionedTransaction, PublicKey, SystemProgram, TransactionMessage, Transaction, TransactionInstruction, ComputeBudgetProgram } from "@solana/web3.js";
+import { address } from "./accounts.mjs";
 import { TOKEN, TOKEN_2022, WSOL, ataOf, createAtaIx } from "../src/amm.js";
 import { jupiterRoute, buildJupiter, verifyJupiter, createJupiter, viaStakeV2, buildStakeV2 } from "../src/routes.js";
 import { packet, PLACEHOLDER, JUPITER, decodeRoute, readTables } from "../src/routePacket.js";
@@ -11,7 +11,8 @@ import * as sp from "../src/stakepool.js";
 import handler from "../api/jupiter.js";
 
 const key = k => k.toBase58();
-const input = WSOL, output = address(26), payer = owner;
+const wallet = Keypair.fromSeed(Uint8Array.from({length:32},(_,i)=>i+1));
+const input = WSOL, output = address(26), payer = wallet.publicKey;
 const from = key(input), to = key(output);
 const amount = 100000000n, out = 7424625108n, slip = 50;
 const min = 7387501983n;
@@ -142,6 +143,31 @@ const changed = simulated.serialize();
 changed[90] ^= 1;
 await assert.rejects(verifyJupiter(simulated,changed),/changed/);
 await assert.rejects(verifyJupiter(simulated,simulated.serialize()));
+// Phantom recompiles the signed message (its own key and table order) and
+// appends Lighthouse guard instructions. Only that may change.
+const lighthouse = new TransactionInstruction({programId:new PublicKey("L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95"),
+  keys:[{pubkey:payer,isSigner:false,isWritable:false}],data:Buffer.from([6,4,3,0])});
+tableData.writeBigUInt64LE((1n<<64n)-1n,4);
+const live = packet(payer,instructions,alt,key(address(90)));
+const walletSigned = (tx,edit) => {
+  const m = TransactionMessage.decompile(tx.message,{addressLookupTableAccounts:alt});
+  const signed = new VersionedTransaction(new TransactionMessage({...m,instructions:edit(m.instructions)}).compileToV0Message(alt));
+  signed.sign([wallet]);
+  return signed.serialize();
+};
+const relay = wire => jupiterPacket([Buffer.from(wire).toString("base64"),{encoding:"base64"}],false,resolved);
+const plain = walletSigned(live,ixs=>ixs), guarded = walletSigned(live,ixs=>[...ixs,lighthouse,lighthouse]);
+assert(!Buffer.from(guarded).subarray(65).equals(Buffer.from(live.message.serialize())));
+for (const wire of [plain,guarded]) {
+  assert.deepEqual(await verifyJupiter(live,wire),Uint8Array.from(wire));
+  assert(await relay(wire));
+}
+const drain = SystemProgram.transfer({fromPubkey:payer,toPubkey:address(35),lamports:1});
+for (const wire of [walletSigned(live,ixs=>[...ixs,lighthouse,drain]),walletSigned(live,ixs=>[lighthouse,...ixs]),
+  walletSigned(live,ixs=>[...ixs.slice(0,-1),lighthouse])]) {
+  await assert.rejects(verifyJupiter(live,wire),/changed/);
+  assert(!await relay(wire));
+}
 receipt=min-1n;
 await assert.rejects(buildJupiter(connection,payer,q,20000));
 receipt=min;
