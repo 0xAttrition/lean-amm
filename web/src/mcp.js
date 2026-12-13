@@ -238,7 +238,7 @@ function validate(schema, args) {
 export function ammTools(rpc, v2Rpc = rpc, sources = {}) {
   const entries = [
     tool("about", "Program, token units, data sources, scope and wallet review.", {}, () => ({
-      ...network, main_mcp: "https://leanclient.app/mcp", site: "https://amm.leanclient.app/", docs: "https://amm.leanclient.app/agents", wrapped_sol_mint: address(amm.WSOL),
+      ...network, main_mcp: "https://leanclient.app/mcp", site: "https://leanclient.app/", docs: "https://leanclient.app/agents#amm", wrapped_sol_mint: address(amm.WSOL),
       units: "Amounts are decimal strings of token base units. Fees and slippage are in basis points. 100 bps equals 1%.",
       source: "Confirmed account reads through the Lean AMM relay. Each quote reports the slot it used.",
       projects: [
