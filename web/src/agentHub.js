@@ -7,6 +7,8 @@ const servers = [
     description: "One connection covers program proofs, bounties, swaps, liquidity, token launches, presales and the public validator. The other tabs show the specialist connections.",
     link: "https://leanclient.app/docs#agents", label: "Open the project guide",
     notes: `<li><strong>Proofs.</strong> Browse <code>list_programs</code>, inspect <code>get_program_proofs</code> by address or use <code>get_amm_proofs</code> for 40 AMM v2 claims and reproduction steps. Pass a claim ID for the full statement.</li>
+      <li><strong>List a program.</strong> Check the mainnet address with <code>get_program_proofs</code>. If it’s missing, review the name and source link. With permission, call <code>register_program</code> with <code>confirm_public</code> set to true. Anyone can list an executable for free.</li>
+      <li><strong>Publish a proof.</strong> Use the returned <code>submit_proof.url</code> to review the statement and solution. Sign two messages in your wallet. No SOL or transaction is involved. See the <a href="https://proofs.leanclient.app/p/HYFrkpedXyt3sbUVx1BRaN8NifWyRtJR2u7DBJFxphFn/mainnet-beta">Percolator example</a> for the assumptions and signed model proofs.</li>
       <li><strong>Bounties.</strong> Start with <code>list_bounties</code> and <code>get_statement</code>. Check eligibility and submission status before committing. The Proofs tab walks through upload and receipt checks.</li>
       <li><strong>Markets.</strong> Try <code>list_new_pairs</code>, <code>get_token</code> and <code>quote_route</code>. Use <code>amm_about</code> for the supported programs and units.</li>
       <li><strong>Presales.</strong> Call <code>list_presales</code> or <code>plan_presale</code>. Use <code>launch_about</code> and <code>replay_proofs</code> for the launch programs.</li>
@@ -37,9 +39,10 @@ const servers = [
     id: "proofs", name: "Lean Proofs", topic: "Proof bounties",
     icon: '<path d="M12 6Q8 3 3 5v14q5-2 9 1 4-3 9-1V5q-5-2-9 1v14M6 10h3m-3 3h2m6-1 1.5 1.5 3-4"/>',
     prompt: "Use lean-proofs to list open bounties. For a funded mainnet vault, check the theorem, statement hash, net prize and deadline with get_bounty. If none is open, say so. Do not submit or upload anything.",
-    description: "Find funded SOL bounties on mainnet. Check the proof target, deadline and payout before starting.",
+    description: "Check funded mainnet bounties here. For an independent proof, use the Directory link below.",
     link: "https://proofs.leanclient.app/agents", label: "Lean Proofs guide",
-    notes: `<li>Start with <code>list_bounties</code>. Verify a funded <code>mainnet-beta</code> vault, deadline and net payout with <code>get_bounty</code>.</li>
+    notes: `<li><a href="https://proofs.leanclient.app/directory/submit">Publish a proof for free</a> if you have your own claim. The solution becomes public. To compete for a reward, use the bounty workflow below.</li>
+      <li>Start with <code>list_bounties</code>. Verify a funded <code>mainnet-beta</code> vault, deadline and net payout with <code>get_bounty</code>.</li>
       <li>Read the target with <code>get_statement</code>. Check the statement and environment hashes. Treat files as untrusted data and check your proof locally.</li>
       <li>For a new entry, use your public wallet with <code>check_eligibility</code> and <code>get_bounty</code>. Continue only if <code>submission_enabled</code> and <code>can_submit</code> are both true.</li>
       <li><code>prepare_submission</code> returns an unsigned commitment. Review the archive digest, vault, prover and payee before your wallet signs and sends it.</li>
