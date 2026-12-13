@@ -228,6 +228,9 @@ async function fixture(path,method,body) {
       return {uri:metadata,image:artwork};
     }
     if (method!=="GET") { writes++; throw Error("Unexpected write"); }
+    if (path==="/api/market") return {observed:Date.now(),quotes:{
+      [String(sol)]:{usd:100,decimals:9},[String(usdc)]:{usd:.98,decimals:6}
+    }};
     if (path==="/backend/pools") return index;
     if (path==="/backend/token-info") return tokens;
     if (path==="/backend/tokens") return Object.values(tokens);
@@ -269,6 +272,8 @@ async function open(browser,url,versions) {
       }
       if (url.href===metadata && project) return Response.json(project);
       if (url.href===artwork && art) return new Response(art);
+      if (input==="/api/market?feed=prices" && init.credentials==="omit")
+        return Response.json(await window.readFixture(url.pathname,"GET"));
       if (url.origin!==base) return new Response("{}",{status:403});
       if(url.pathname==="/api/jupiter" && init.method==="POST" && Object.keys(JSON.parse(init.body)).sort().join() === "amount,inputMint,outputMint,slippageBps") return Response.json({}, {status:404});
       const result=await window.readFixture(url.pathname,init.method||"GET",init.body);
@@ -458,9 +463,12 @@ try {
   await fill("lFdv","5000");
   await fill("lSupply","100000000");
   assert.equal(await text("lStartPrice"),"0.00005 USDC");
+  assert.equal(await text("lStartValue"),"≈ $4,900");
+  assert.equal(await text("lStartReference"),"5,000 USDC");
   for (const [preset,multiple] of [["classic","4×"],["balanced","1.7778×"],["gentle","1.2346×"]]) {
     await loc('[data-shape="'+preset+'"]').click();
     assert.equal(await text("lMultiple"),multiple);
+    assert.equal(await text("lStartValue"),"≈ $4,900");
     assert.equal(await text("lStartPrice"),"0.00005 USDC");
   }
   await loc('[data-shape="custom"]').click();
@@ -480,6 +488,7 @@ try {
   await review("lGo");
   assert((await text("vReview")).includes(String(usdc)));
   assert.match(await text("vReview"),/100,000,000 tokens/);
+  assert.match(await text("vReview"),/Starting cap · full supply/);
   assert.match(await text("vReview"),/5% → 0.3%/);
   await page.keyboard.press("Escape");
   await loc('[data-lquote="custom"]').click();
@@ -498,6 +507,7 @@ try {
   await show("#lGo:enabled");
   await review("lGo");
   assert((await text("vReview")).includes(String(alt)));
+  assert.equal(await text("lStartReference"),"USD quote unavailable");
   assert.match(await text("vReviewRisks"),/Custom quote mint/);
   if(svm) {
     const configured=inspectV1(await rejected());

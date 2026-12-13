@@ -275,6 +275,8 @@ export default async function handler(req, res) {
   }
   const feed = feeds.get(req.query?.feed);
   if (!feed || Object.keys(req.query).length !== 1) return res.status(400).json({ error:"Unknown feed" });
+  // Public, fixed mint prices only. The launch pages use this read across hosts.
+  if (req.query.feed === "prices") res.setHeader("Access-Control-Allow-Origin", "*");
   try {
     if (!feed.pending || feed.until <= Date.now()) {
       feed.until = Date.now() + feed.seconds * 1000;

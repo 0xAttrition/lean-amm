@@ -115,7 +115,8 @@ label.check input[type=checkbox] {inline-size:19px;flex:0 0 19px;width:19px;heig
 .lc-preview .facts,#lFacts {margin:0;font-size:14px;gap:8px}
 .lc-preview .v-options .facts,#lFacts {margin-top:12px}
 .lc-preview .facts b,#lFacts b {min-width:0;overflow-wrap:anywhere}
-.lc-indicators>div {display:grid;gap:4px}
+.lc-indicators>div {display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+#lStartReference {font-variant-numeric:tabular-nums;font-size:13px}
 .lc-indicators span,.lc-canvas .phead>span {color:var(--ink-3);font-size:14px}
 .lc-indicators strong {font:670 clamp(17px,1.45vw,21px)/1.23 var(--display);letter-spacing:-.025em}
 .lc-canvas {padding:15px 17px 11px;background:color-mix(in srgb,var(--paper-2) 83%,var(--paper));border-radius:14px}

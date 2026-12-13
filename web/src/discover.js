@@ -1,6 +1,7 @@
 // Public mainnet discovery. No wallet reads or signatures. Cross-links are
 // keyed only by addresses. A symbol, a name and a program ID are different.
 import * as tokens from "./tokens.js";
+import { openingValue, warmLaunchPrices } from "./launchValuation.js";
 import { icon, guardIcons } from "./picker.js";
 import { V2_PROGRAM } from "./v2deployment.js";
 
@@ -67,7 +68,7 @@ function sale(s) {
   return {id:s.presale,mint:s.mint,creator:s.launcher,program:address(s.program)?s.program:null,
     name:clean(s.name,72)||clean(s.symbol,16)||short(s.mint),symbol:clean(s.symbol,16),
     start,end,upcoming:s.phase==="notice",filled:s.phase==="filled",full:s.full,raised:+s.raised,maximum:+s.maximum,currency:s.currency,
-    stats:valid?stats:null};
+    starting_fdv:s.starting_fdv,stats:valid?stats:null};
 }
 
 function bounty(b) {
@@ -247,13 +248,14 @@ function marketRow(p,index,limit) {
 function saleRow(s,index) {
   const when=esc(dateFmt.format(s.when*1000)), percent=Math.min(100,s.raised/s.maximum*100);
   const state=s.upcoming?(s.start>sec()?"Upcoming":"Check status"):s.full?"Full":"Live";
-  const stats=s.stats;
+  const stats=s.stats, opening=openingValue(s);
   return `<div class="dc-item dc-sale">
     <div class="dc-line"><a href="/presales/${s.id}" title="Mint ${s.mint}">${esc(s.name)} ${arrow}</a>
       ${tag(state,state==="Live"?"dc-positive":"")}</div>
     <div class="dc-line dc-details"><span>${s.upcoming?"Opens":s.filled?"Launch from":"Closes"} ${when}</span>
       <span>${numberFmt.format(s.raised)} / ${numberFmt.format(s.maximum)} ${s.currency}</span></div>
     <progress aria-label="Fair Launch funding toward hard cap" value="${percent}" max="100"></progress>
+    <div class="dc-line dc-details dc-opening" title="${esc(opening?.title||"Opening valuation unavailable")}"><span>Starting cap · full supply</span><b>${esc(opening?.text||"—")}</b></div>
     <div class="dc-sale-bottom"><a class="dc-related" href="${historyLink(s.creator)}" title="${s.creator}">Creator ${short(s.creator)} ↗</a>
       ${stats?`<span>${stats.launched} launched · ${stats.total} announced</span>`:""}</div>
     ${s.program?`<div class="dc-association"><span>Launch program</span>${evidence(s,index)}</div>`:""}
@@ -308,7 +310,7 @@ const titles={markets:"Trending markets",sales:names.sales,programs:"Program che
   proofs:"Recent proofs",bounties:"Bounties",creators:"Creator history"};
 const tips={
   markets:"Ranked by reported 24h USD volume. ≥ marks partial volume. Program proofs apply to specific statements. They do not certify a token or pool.",
-  sales:"Times are local. Proofs cover specific rules of the launch program.",
+  sales:"Starting cap = opening pool price × full supply. Dollar estimates use recent quotes.",
   programs:"Account reads reflect the last Directory scan. Proof counts are distinct statements by level.",
   proofs:"Accepted submissions can cover the same statement. Open a receipt to inspect its assumptions.",
   bounties:"Vault rewards are shown before fees. Check the vault for current submission terms.",
@@ -416,7 +418,10 @@ export function setupDiscover({root,markets,legacyProgram,read=readPublic}) {
     try{
       const data=k==="markets"?discoverMarkets(await markets.snapshot(),legacyProgram):
         readDiscoverFeed(k,await read(feeds[k],signal));
-      if(!signal.aborted)results[k]=data;
+      if(!signal.aborted){
+        results[k]=data;
+        if (k==="sales" && data.rows.length) warmLaunchPrices(paint);
+      }
     }catch{
       if(!signal.aborted)results[k]=null;
     }finally{

@@ -1,3 +1,4 @@
+import { openingValue, warmLaunchPrices } from "./launchValuation.js";
 import { short } from "./tokens.js";
 
 const client = globalThis.document?.documentElement?.hasAttribute("data-client");
@@ -37,10 +38,19 @@ function row(sale) {
   meter.value = Math.min(Number(raised), meter.max);
   meter.setAttribute("aria-label", "Progress toward hard cap");
   progress.append(element("small", `${number.format(raised)} / ${number.format(maximum)} ${currency} raised`), meter);
+  const valuation = element("span");
+  valuation.className = "lc-opening";
+  valuation.append(element("small", "Starting cap · full supply"), element("b"));
   const arrow = element("span", client ? "→" : "↗");
   arrow.setAttribute("aria-hidden", "true");
-  link.append(token, stage, progress, arrow);
-  return link;
+  link.append(token, stage, progress, valuation, arrow);
+  function updateValue() {
+    const value = openingValue(sale);
+    valuation.title = value?.title ?? "Opening valuation unavailable";
+    valuation.lastChild.textContent = value?.text ?? "—";
+  }
+  updateValue();
+  return { link, updateValue };
 }
 
 // Refresh only when the homepage preview is in view. A failed scan must
@@ -65,7 +75,8 @@ export function bindPresales() {
       if (data.cluster !== "mainnet-beta" || !Array.isArray(data.presales) ||
           !Number.isInteger(data.unreadable) || data.unreadable < 0) throw Error();
       const entries = data.presales.slice(0, 3).map(row);
-      rows.replaceChildren(...entries);
+      rows.replaceChildren(...entries.map(entry => entry.link));
+      if (entries.length) warmLaunchPrices(() => entries.forEach(entry => entry.updateValue()));
       status.textContent = data.unreadable ? "Some Fair Launches couldn’t be read" :
         entries.length ? "Live & upcoming" : "No live or upcoming Fair Launches";
     } catch {

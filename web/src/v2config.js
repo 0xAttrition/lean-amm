@@ -3,6 +3,7 @@ import { readLaunchQuote, quoteFingerprint, LSOL, WSOL, USDC, USDT, DECIMALS, la
 import { launchCurve, targetCurve, previewShare, previewBuy, CURVE_PRESETS } from "./v2curve.js";
 import { parseUnits, plain } from "./trade.js";
 import { pct, reason } from "./v2bridge.js";
+import { usdRate, poolValue, warmLaunchPrices } from "./launchValuation.js";
 import { mountLaunchGuide } from "./v2launchGuide.js";
 import * as tokens from "./tokens.js";
 
@@ -110,6 +111,13 @@ export function launchSettings(io,render) {
     const n=Math.round(amount*10**info.decimals/usd);
     return Number.isSafeInteger(n) && n>0?BigInt(n):null;
   }
+  function reference(quote,dec) {
+    return usdRate(String(quote),dec,quote.equals(LSOL)?io.launchStakeRate(quote):null);
+  }
+  function valuation(t) {
+    const rate=reference(t.quote,t.dec);
+    return {usd:poolValue(t,rate),rate};
+  }
   function defaults(){
     const {decimals:dec}=info;
     const estimate=dollarValue(5000);
@@ -117,18 +125,19 @@ export function launchSettings(io,render) {
       filled(plain(estimate,dec));
     }
     const picks=$("lValuePicks");
-    if (estimate && !picks.children.length) {
-      for(const amount of [5000,10000,50000]) {
-        const b=document.createElement("button");
-        b.type="button";
-        b.textContent=(rateFor(info.mint) || selection==="lSOL"?"≈$":"")+(amount/1000)+"k";
-        b.onclick=()=>{const n=dollarValue(amount);if(n){filled(plain(n,dec));render();}};
-        picks.append(b);
-      }
+    const ref=reference(info.mint,dec);
+    if (!estimate) picks.replaceChildren();
+    else for (const [i,amount] of [5000,10000,50000].entries()) {
+      const n=dollarValue(amount);
+      if (!n) break;
+      const b=picks.children[i]||document.createElement("button");
+      b.type="button";
+      b.textContent=ref?"≈$"+shorten(Number(n)/10**dec*ref.usd,3):
+        showUnits(n,dec,4)+" "+quoteName(info.mint);
+      b.onclick=()=>{filled(plain(n,dec));render();};
+      if (!b.parentNode) picks.append(b);
     }
-    const raw=numeric("lFdv",dec),usd=selection==="custom"?0:rateFor(info.mint);
-    const hint=raw && usd ? "About $"+shorten(Number(raw)/10**dec*usd,5)+" at the current reference price. ":"";
-    text("lValueHelp",hint+"Opening price × supply. The value sets the price only. You deposit zero "+quoteName(info.mint)+".");
+    text("lValueHelp","Opening price × full supply. You deposit zero "+quoteName(info.mint)+".");
   }
   function layout(){
     const item=CURVE_PRESETS.find(p=>p.id===preset);
@@ -163,7 +172,12 @@ export function launchSettings(io,render) {
     const share=r ? 100*Number(r.sold)/Number(c.supply) : percent;
     show("lTrialReset",!!trial);
     text("lStartPrice",shorten(c.startPrice)+" "+name);
-    text("lStartValue",unit(c.actualFdv));
+    const {usd,rate}=valuation(t);
+    const source=usd?rate.via+" · "+rate.asOf:"USD quote unavailable";
+    text("lStartValue",usd || unit(c.actualFdv));
+    text("lStartReference",usd?unit(c.actualFdv):source);
+    $("lStartReference").title=source;
+    text("lValueHelp",(usd?usd+" at the current reference price. ":"")+"Opening price × full supply. You deposit zero "+name+".");
     const shareLabel=share>=99.9995?">99.99":shorten(share,5);
     text("lAt",r ? shareLabel+"% of supply" : "Unavailable");
     text("lMultiple",r ? shorten(r.multiple,5)+"×" : "—");
@@ -220,6 +234,7 @@ export function launchSettings(io,render) {
     return t;
   }
   function terms(){
+    warmLaunchPrices(render);
     inspect();
     layout();
     try {
@@ -275,5 +290,5 @@ export function launchSettings(io,render) {
     $("lShapeMode").value="target";$("lDecay").checked=$("lLater").checked=false;
     for(const id of ["lSupply","lSold","lFee","lStartFee","lSteps","lInterval","lProgress"])$(id).value=$(id).defaultValue;
   }
-  return {terms,reset};
+  return {terms,reset,valuation};
 }

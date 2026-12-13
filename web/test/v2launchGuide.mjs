@@ -59,6 +59,7 @@ const io={
     }
   },
   reserve:()=>50000000000n,
+  launchStakeRate:()=>1.25,
   fact:(name,val)=>"<div><span>"+name+"</span><b>"+val+"</b></div>",
   account:()=>"#account",
 };
@@ -103,6 +104,7 @@ try {
     await at("lSupply").fill("100000000");
     assert.equal(await txt("lStartPrice"),"0.00005 USDC");
     assert.equal(await txt("lStartValue"),"5,000 USDC");
+    assert.equal(await txt("lStartReference"),"USD quote unavailable");
     for(const [name,multiple] of [["balanced","1.7778×"],["gentle","1.2346×"],["classic","4×"]]){
       await page.click('[data-shape="'+name+'"]');
       assert.equal(await txt("lMultiple"),multiple);

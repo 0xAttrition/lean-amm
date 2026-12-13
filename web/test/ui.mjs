@@ -56,6 +56,7 @@ let page,stage="start";
 const errors=[];
 const launchOrigin="https://launch.leanclient.app";
 const sampleSale={presale:address(71).toBase58(),launcher:address(72).toBase58(),mint:address(73).toBase58(),
+ starting_fdv:{soft:9.75,hard:19.5,current:15.83985},
  name:"<i>Sample</i>",symbol:"SAMPLE",raised:"8.123",maximum:"10",currency:"SOL",phase:"open",
  opens:"2026-01-01T00:00:00.000Z",closes:"2026-01-02T00:00:00.000Z"};
 let preview={cluster:"mainnet-beta",unreadable:0,presales:[sampleSale,{ ...sampleSale, presale:address(74).toBase58(), phase:"notice" }]};
@@ -64,6 +65,9 @@ try {
  await context.grantPermissions(["clipboard-read","clipboard-write"],{origin:base});
  await context.route("**/*",async route=>{
    const req=route.request(),url=new URL(req.url());
+   if(url.href===base+"/api/market?feed=prices") return route.fulfill({json:{
+     observed:Date.now(),quotes:{[sol.toBase58()]:{usd:100,decimals:9}}
+   }});
    if([launchOrigin+"/presales.json",base+"/presales.json"].includes(url.href) && req.method()==="GET")
      return route.fulfill({status:preview?200:503,headers:{"Access-Control-Allow-Origin":base},json:preview||{}});
    if(url.href==="https://proofs.leanclient.app/api/proof-activity" && req.method()==="GET")
@@ -235,6 +239,7 @@ try {
  };
  await openPreview();
  assert.equal(await page.locator("#lcSales a").count(),2);
+ await page.locator("#lcSales .lc-opening b").first().filter({hasText:"≈ $1.58K"}).waitFor();
  assert.equal(await page.locator("#lcSales a").first().getAttribute("href"),"/presales/"+sampleSale.presale);
  assert.equal(await page.locator("#lcSales b").first().textContent(),sampleSale.name);
  assert.equal(await page.locator("#lcSales i").count(),0);

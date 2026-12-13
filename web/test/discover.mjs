@@ -15,6 +15,7 @@ const program={address:amm,cluster,name:"Lean AMM v2",records_here:true,build_ma
   facts:{read_at:now-100,frozen:"upgradeable"},counts:{model:5,source:0,bytecode:0},free_count:1};
 const sale={presale:key(2),mint:key(3),launcher:creator,program:amm,name:"Tidal Protocol",symbol:"TIDE",
   opens:when(5000),closes:when(90000),raised:"0",maximum:"450",currency:"SOL",phase:"notice",full:false,
+  starting_fdv:{soft:97.5,hard:877.5,current:null},
   creatorStats:{total:5,launched:3,refunding:1,cancelled:0}};
 const proof={id:"a".repeat(64),kind:"free",title:"Reserves stay positive after a swap",program:amm,
   prover:key(10),time:now-120,status:"accepted"};
@@ -133,6 +134,9 @@ if(process.env.BROWSER_DRIVER)test("Discover lifecycle, links, search, responsiv
     const styles=await Promise.all(["style.css","discover.css"].map(path=>readFile(new URL("../"+path,import.meta.url),"utf8")));
     await page.route("**/*",route=>route.request().isNavigationRequest()?
       route.fulfill({contentType:"text/html",body:`<style>${styles.join("\n")}</style><main class="wrap"><div id="discoverRoot"></div></main>`}):route.abort());
+    await page.route("**/api/market?feed=prices",route=>route.fulfill({json:{
+      observed:Date.now(),quotes:{[sol]:{decimals:9,usd:100}}
+    }}));
     await page.goto("https://discover.invalid/discover?q=TIDE");
     const {outputFiles}=await build({stdin:{contents:`
       import {setupDiscover} from "./discover.js";
@@ -166,6 +170,7 @@ if(process.env.BROWSER_DRIVER)test("Discover lifecycle, links, search, responsiv
     await page.waitForSelector(".dc-market.dc-item",{timeout:3000});
     assert.equal(await page.evaluate(()=>state.reads),4);
     assert.equal(await root.locator(".dc-sales h2").textContent(),"Fair Launches");
+    await root.locator(".dc-opening b").filter({hasText:"≈ $9.75K–$87.8K"}).first().waitFor({timeout:3000});
     assert.equal(await root.locator(".dc-sales .dc-heading a").getAttribute("href"),"/presales");
     assert.equal(await root.locator(".dc-sale .dc-line > a").first().getAttribute("href"),"/presales/"+sale.presale);
     assert.match(await root.locator(".dc-creator").first().textContent(),/5 Fair Launches/);

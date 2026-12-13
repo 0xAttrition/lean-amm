@@ -84,10 +84,12 @@ export function launchpad(io,page) {
   function facts(t) {
     const name=esc(quoteName(t.quote)),val=plain(t.supply,DECIMALS).replace(/^\d+/,n=>BigInt(n).toLocaleString("en-US"));
     const ending=t.cliff-t.reduction*t.periods;
+    const {usd,rate}=settings.valuation(t);
     return fact("Mint and deposit",val+" tokens · 100%")+
       fact("Quote mint",address(t.quote))+
       fact("Your quote deposit","0 "+name)+
       (t.startPrice?fact("Opening price",t.startPrice+" "+name):"")+
+      (usd?fact("Starting cap · full supply",usd+" · "+rate.asOf):"")+
       fact("Virtual tokens",plain(t.virtualA,DECIMALS))+
       fact("Virtual quote",plain(t.virtualB,t.dec)+" "+name)+
       fact("Swap fee",t.schedule?pctLine(t.cliff,ending):next.pct(t.cliff))+

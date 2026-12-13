@@ -83,7 +83,7 @@
             <div class="phead"><h3>Price simulator</h3><span class="lc-pill" id="lShapeTag">Classic</span></div>
             <p id="lCurveIssue" class="lc-help" role="status"></p>
             <div class="lc-preview" id="lModel" hidden>
-              <div class="lc-indicators"><div><span>Opening price</span><strong id="lStartPrice"></strong></div><div><span>Starting market cap¹</span><strong id="lStartValue"></strong></div></div>
+              <div class="lc-indicators"><div><span>Opening price</span><strong id="lStartPrice"></strong></div><div><span>Starting market cap¹</span><strong id="lStartValue"></strong><span id="lStartReference"></span></div></div>
               <div class="lc-canvas">
                 <div class="phead"><span>Price multiple</span><b id="lMultiple"></b></div>
                 <div class="lc-graph" id="lGraph"></div>
@@ -97,7 +97,7 @@
               </div>
               <div id="lExample" class="facts" aria-live="polite"></div>
               <p class="lc-help" id="lCurveCaption"></p>
-              <p class="lc-help">¹ Price × fixed supply (FDV). This is a model, not a circulating market cap or a live order.</p>
+              <p class="lc-help">¹ Opening price × full supply (FDV). USD estimates use recent Jupiter prices and the stake pool rate for lSOL. Circulating supply may differ.</p>
               <p id="lCurveWarning" class="lc-help warn" hidden></p>
               <details class="v-options"><summary>How the curve works</summary><div id="lTechnical" class="facts"></div>
                 <p class="lc-help">Virtual balances shape prices and cannot be withdrawn. Sellers can receive only the real quote reserve. A trade that empties the pool fails.</p>

@@ -123,6 +123,7 @@ try {
   assert.equal(a.status,200);
   assert.deepEqual(a.body,b.body);
   assert.match(a.headers["Cache-Control"],/s-maxage=/);
+  assert.equal(a.headers["Access-Control-Allow-Origin"],undefined);
   assert.equal(calls.length,9,"one shared read of at most eight transactions");
   assert.equal(a.body.trades.length,8);
   assert.equal(a.body.gaps,4);
@@ -175,6 +176,8 @@ try {
   assert.equal(dailyReads,0);
   const [first,second]=await Promise.all([request({feed:"prices"}),request({feed:"prices"})]);
   assert.equal(first.status,200);assert.deepEqual(first.body,second.body);
+  assert.equal(first.headers["Access-Control-Allow-Origin"],"*");
+  assert.equal(first.headers["Access-Control-Allow-Credentials"],undefined);
   assert.equal(dailyReads,1);
   const {body}=first;
   assert.deepEqual(Object.keys(body.quotes),[SOL,POPULAR[1]]);

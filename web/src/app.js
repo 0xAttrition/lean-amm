@@ -255,6 +255,7 @@ async function loadStakePool() {
   const reserve = await reader.getAccountInfo(current.reserve);
   if (reader !== connection) return;
   stakePool = current;
+  stakeObservedAt = Date.now();
   stakeError = false;
   reserveFree = reserve?.owner.equals(sp.STAKE_PROGRAM) ? BigInt(reserve.lamports) - 2_282_880n : 0n;
   if (reserveFree < 0n) reserveFree = 0n;
@@ -314,7 +315,7 @@ function route(from, to, amount) {
 // lSOL, Lean's staked SOL (an SPL stake pool, web/src/stakepool.js): SOL becomes lSOL at the pool's rate
 // and lSOL becomes SOL from the pool's reserve, with no pool and no slippage in between.
 const LSOL = cfg.lsol?.mint || "";
-let stakePool = null, reserveFree = 0n, epoch = null, stakeRent = 0, unstakes = [], unstakesReady = false, stakeRead = 0;
+let stakePool = null, stakeObservedAt = 0, reserveFree = 0n, epoch = null, stakeRent = 0, unstakes = [], unstakesReady = false, stakeRead = 0;
 
 /** The wallet's stake accounts (it is their withdrawer): unstakes on their way, or ready to claim. */
 async function loadUnstakes() {
@@ -1774,6 +1775,9 @@ const io = {
   get user(){return user;},get priority(){return settings.prio;},get slip(){return settings.slip;},
   get connection(){return connection;},get supportsV1(){return supportsV1(wallet);},
   get image(){return art.image;},get hosted(){return art.hosted;},launchMetadata,connect:askWallet,fields:launchFields,reserve:startReserve,
+  launchStakeRate(mint){
+    return stakePool?.mint.equals(mint) && Date.now()-stakeObservedAt<=180000 ? sp.rate(stakePool) : null;
+  },
   openMarket(mint,pool){
     $("newTokenForm").hidden=true;
     $("newToken").setAttribute("aria-expanded","false");

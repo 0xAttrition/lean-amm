@@ -114,6 +114,7 @@
   display:inline-block;font-size:12px;font-weight:600;color:var(--accent);background:var(--tint);
   padding:4px 8px;line-height:1.25;border-radius:7px;
 }
+#discoverRoot .dc-opening b {color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 #discoverRoot .dc-sale .dc-tag {flex:none}
 #discoverRoot .dc-tag.dc-plain {color:var(--ink-2);background:var(--paper-2)}
 #discoverRoot .dc-tag.dc-positive {color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--paper))}
