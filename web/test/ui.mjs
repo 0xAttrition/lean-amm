@@ -66,6 +66,12 @@ try {
    const req=route.request(),url=new URL(req.url());
    if(url.href===launchOrigin+"/presales.json" && req.method()==="GET")
      return route.fulfill({status:preview?200:503,headers:{"Access-Control-Allow-Origin":base},json:preview||{}});
+   if(url.href==="https://proofs.leanclient.app/api/proof-activity" && req.method()==="GET")
+     return route.fulfill({headers:{"Access-Control-Allow-Origin":base},json:{
+       cluster:"mainnet-beta",market:"AE7m5Xh5aSFEBLsxV2Jukm87yswsC7QnNAt8iSvLkJEj",partial:false,
+       items:[owner,address(78)].map((who,i)=>({kind:"free",id:String(i).repeat(64),status:"accepted",prover:String(who),
+         title:i?"Another account":"First <b>proof</b>"}))
+     }});
    if(url.origin!==base)return route.abort();
    const path=url.pathname;
    const json=(value,status=200)=>route.fulfill({status,json:value});
@@ -125,6 +131,15 @@ try {
  await click("fAll");await page.locator("[data-manage]").first().click();await visible("#manageDialog");
  await fill("depA","10");assert.equal(await value("depB"),"40");await click("tabWd");await visible("#wdAmt");
  await page.keyboard.press("Escape");
+ stage="portfolio with Launch unavailable";
+ await page.evaluate(()=>location.hash="portfolio");
+ await visible("[data-slot=proofs] .pf-extra-line");
+ await visible("[data-slot=presales] a");
+ assert.match(await text("portfolioRoot"),/Accepted free proof/);
+ assert.match(await text("portfolioRoot"),/Couldn’t load this section/);
+ assert.doesNotMatch(await text("portfolioRoot"),/Another account/);
+ assert.equal(await page.locator("[data-slot=proofs] .pf-item-link b").count(),0);
+ await fits();
  stage="swap and slippage";
  await page.locator("[data-view='swap']").click();await visible("#swapIn");
  await click("swapMax");assert.equal(await value("swapIn"),"12345.658901234");
@@ -200,11 +215,15 @@ try {
  await fits();
  stage="presale discovery";
  await page.goto(base+"/front.html");
- for (const selector of ['.nav [data-view="agents"]', '.lc-features a[href$="/agents"]']) {
+ await page.locator(".lc-more summary").click();
+ for (const selector of ['.lc-more a[href="/agents"]', '.lc-features a[href$="/agents"]']) {
    await visible(selector);
    assert.equal(await page.getAttribute(selector,"href"),"/agents");
  }
- assert.equal(await page.getByRole("link",{name:"Presales",exact:true}).getAttribute("href"),launchOrigin+"/");
+ assert.equal(await page.getByRole("link",{name:"Presales ↗",exact:true}).first().getAttribute("href"),launchOrigin+"/");
+ await page.keyboard.press("Escape");
+ assert.equal(await page.locator(".lc-more[open]").count(),0);
+ await visible(".tabs [data-view=portfolio]");
  const openPreview=async()=>{
    await page.locator("#lcPresales").scrollIntoViewIfNeeded();
    await page.waitForFunction(()=>document.querySelector("#lcSaleStatus").textContent!=="Explore Lean Launch");

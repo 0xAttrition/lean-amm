@@ -20,7 +20,7 @@ const header = index.slice(0, index.indexOf('  <!-- ==='))
   .replace(/<script src="theme.js"><\/script>/, '$&\n<link rel="stylesheet" href="guide.css">')
   .replace(/<button class="iconbtn" id="settings".*?<\/button>/, "")
   .replace(/<button class="connect".*?<\/button>/, '<a class="connect" href="/#swap">Open app</a>')
-  .replace(/href="#(swap|pools|stake|launch|pairs)"/g, 'href="/#$1"');
+  .replace(/href="#(swap|pools|stake|launch|pairs|portfolio)"/g, 'href="/#$1"');
 const footer = index.slice(index.indexOf("<footer "), index.indexOf("<!-- dialogs -->"));
 const guideHero = {
   docs: ["AMM guide", "Learn how swaps, liquidity and staking work. Try a trade with example numbers, then check the details before signing."],
@@ -69,7 +69,7 @@ ${footer}<script type="module" src="guide.js"></script>
 // Keep the output allowlisted. The Lean Client stake entry serves assets under /s/.
 await rm("dist", { recursive:true, force:true });
 await mkdir("dist/s", { recursive:true });
-const shared = ["config.js","theme.js","app.js","logo.svg","lsol.png","shore.svg","style.css","markets.css"];
+const shared = ["config.js","theme.js","app.js","logo.svg","lsol.png","shore.svg","style.css","markets.css","verification.css","portfolio.css"];
 if (V2_ENABLED) shared.push("v2.css");
 await writeFile("dist/index.html",index);
 for (const f of [...shared,"lsol.json","guide.css","agents.css"]) await copyFile(f, join("dist",f));

@@ -1,0 +1,178 @@
+/* Portfolio. Inherit the AMM's theme, spacing and controls. */
+#portfolioRoot {
+  --pf-0:var(--accent); --pf-1:#13a891; --pf-2:#946aee; --pf-3:#e49d35;
+  --pf-pad:clamp(18px,2.8vw,30px); --pf-gap:18px;
+  max-width:1104px; margin-inline:auto; font-variant-numeric:tabular-nums;
+  display:grid; grid-template-columns:minmax(0,1fr); gap:var(--pf-gap);
+}
+#portfolioRoot .pf-body {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--pf-gap)}
+#portfolioRoot .pf-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--pf-gap)}
+#portfolioRoot :is(.pf-heading,.pf-heading>div,.pf-title,.pf-line,.pf-asset,.pf-weights,.pf-copy,.pf-reload) {
+  display:flex;align-items:center;gap:12px;min-width:0
+}
+#portfolioRoot :is(.pf-heading,.pf-title,.pf-line) {justify-content:space-between}
+#portfolioRoot .pf-heading {flex-wrap:wrap;margin-block:6px}
+#portfolioRoot .pf-heading h1 {letter-spacing:-.045em}
+#portfolioRoot :is(.pf-reload,.pf-action,.pf-connect) {
+  display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font-size:14px;
+  min-height:38px;border-radius:10px;padding:8px 13px;color:var(--accent);background:var(--tint);
+}
+#portfolioRoot :is(.pf-reload,.pf-action):hover {color:var(--paper);background:var(--accent);text-decoration:none}
+#portfolioRoot .pf-reload {border:1px solid var(--edge);background:var(--paper);color:var(--ink);gap:8px}
+#portfolioRoot .pf-reload:disabled {opacity:.65;cursor:progress}
+#portfolioRoot :is(.pf-copy,.pf-reload) svg {
+  display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+}
+#portfolioRoot .pf-copy {color:var(--ink-3);font:500 12px/1.25 var(--mono);gap:5px;min-height:24px}
+#portfolioRoot .pf-copy:hover {color:var(--accent)}
+#portfolioRoot .pf-copy svg {width:14px;height:14px}
+#portfolioRoot .pf-heading .pf-copy {font-size:14px;padding-block:8px;gap:8px}
+#portfolioRoot .pf-feedback:empty {display:none}
+#portfolioRoot .pf-feedback:not(:empty) {
+  position:fixed;z-index:120;bottom:26px;left:50%;transform:translateX(-50%);box-shadow:var(--shade);border-radius:12px;
+  padding:12px 18px;max-width:85vw;overflow-wrap:anywhere;color:var(--paper);background:var(--ink);font-size:14px;
+}
+#portfolioRoot .pf-panel {
+  min-width:0;border:1px solid var(--edge);border-radius:20px;padding:var(--pf-pad);
+  color:var(--ink);background:var(--paper);box-shadow:var(--shade);overflow-wrap:anywhere;
+}
+#portfolioRoot .pf-summary {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(420px,1.12fr);align-items:center;gap:24px;
+  background:linear-gradient(115deg,color-mix(in srgb,var(--tint) 60%,var(--paper)),var(--paper) 52%);
+}
+#portfolioRoot .pf-kicker {display:flex;align-items:center;gap:9px;color:var(--ink-2);font-size:16px;font-weight:600}
+#portfolioRoot .pf-kicker span,#portfolioRoot .pf-tag {
+  display:inline-block;vertical-align:middle;color:var(--ink-2);background:var(--paper-2);border-radius:6px;
+  padding:3px 6px;line-height:1.25;font-size:11px;font-weight:650;
+}
+#portfolioRoot .pf-kicker span {background:var(--paper);font-size:12px;border:1px solid var(--edge)}
+#portfolioRoot .pf-tag {margin-inline-start:6px}
+#portfolioRoot .pf-total strong {
+  display:block;font:700 clamp(36px,4.9vw,58px)/1.12 var(--display);letter-spacing:-.047em;margin-block:9px 10px;
+}
+#portfolioRoot .pf-meta,#portfolioRoot .pf-note,#portfolioRoot .pf-summary details {
+  color:var(--ink-3);font-size:13px;line-height:1.6;
+}
+#portfolioRoot .pf-weights {gap:clamp(16px,2.8vw,36px)}
+#portfolioRoot .pf-ring {
+  position:relative;flex:0 0 clamp(100px,11vw,128px);aspect-ratio:1;border-radius:50%;
+  box-shadow:inset 0 0 0 1px #00000008;
+}
+#portfolioRoot .pf-ring::after {content:"";position:absolute;inset:16%;border-radius:inherit;background:var(--paper)}
+#portfolioRoot .pf-legend {flex:1}
+#portfolioRoot .pf-legend button {
+  display:grid;align-items:center;width:100%;text-align:left;font-size:14px;font-weight:500;line-height:1.4;
+  grid-template-columns:auto minmax(0,1fr) auto 52px;gap:8px;padding:7px 0;color:var(--ink-2);
+}
+#portfolioRoot .pf-legend button:hover {color:var(--accent)}
+#portfolioRoot .pf-legend i {width:9px;height:9px;border-radius:3px}
+#portfolioRoot .pf-legend b {color:var(--ink);text-align:right}
+#portfolioRoot .pf-legend span {font-size:13px;text-align:right;color:var(--ink-3)}
+#portfolioRoot .pf-summary details {grid-column:1/-1;border-top:1px solid var(--paper-3);padding-top:13px;margin-bottom:-7px}
+#portfolioRoot .pf-summary summary {width:fit-content;cursor:pointer;font-weight:600}
+#portfolioRoot .pf-summary summary:hover {color:var(--accent)}
+#portfolioRoot .pf-summary details p {max-width:92ch;margin-top:8px}
+#portfolioRoot .pf-notice {border:1px solid currentColor;padding:10px 16px;font-size:14px;color:var(--warn);border-radius:12px}
+#portfolioRoot .pf-title {flex-wrap:wrap;margin-bottom:14px}
+#portfolioRoot .pf-title h2 {font-size:23px;letter-spacing:-.03em}
+#portfolioRoot :is(.pf-position,.pf-hold,.pf-line) {
+  border-top:1px solid var(--paper-3);padding:14px 0;line-height:1.45;font-size:15px;
+}
+#portfolioRoot :is(.pf-position,.pf-hold,.pf-line):last-child {padding-bottom:0}
+#portfolioRoot :is(.pf-position,.pf-hold) {display:grid;align-items:center;gap:16px}
+#portfolioRoot .pf-position {grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr)) 86px}
+#portfolioRoot .pf-hold {grid-template-columns:minmax(0,1.52fr) repeat(3,minmax(0,1fr))}
+#portfolioRoot .pf-labels {font-weight:550;color:var(--ink-3);font-size:13px;border:0;padding-block:3px 10px}
+#portfolioRoot :is(.pf-hold,.pf-position)>:not(:first-child),#portfolioRoot .pf-end {text-align:right}
+#portfolioRoot :is(.pf-line,.pf-asset)>div {min-width:0}
+#portfolioRoot .pf-asset>.ticon {width:38px;height:38px}
+#portfolioRoot small {display:block;color:var(--ink-3);font-size:13px;line-height:1.45;margin-top:3px}
+#portfolioRoot .pf-up {color:var(--ok)}
+#portfolioRoot .pf-down {color:var(--bad)}
+#portfolioRoot .pf-caution {color:var(--warn)}
+#portfolioRoot :is(.pf-mobile,.pf-compact,.pf-bar) {display:none}
+#portfolioRoot .pf-extra-line .pf-action {flex:0 0 auto}
+#portfolioRoot .pf-extra-line small + .pf-action {padding:3px 0;min-height:28px;margin-top:4px;background:none}
+#portfolioRoot .pf-extra-line small + .pf-action:hover {color:var(--accent);text-decoration:underline}
+#portfolioRoot .pf-extra-line .pf-collect {background:var(--brand);color:white}
+#portfolioRoot .pf-extra-line .pf-collect:disabled {opacity:.7}
+#portfolioRoot .pf-extra-line .pf-collect:enabled:hover {background:#173bd9}
+#portfolioRoot .pf-item-link {font-weight:650;color:var(--ink)}
+#portfolioRoot .pf-item-link:hover {color:var(--accent)}
+#portfolioRoot .pf-content .pf-note {padding-block:14px}
+#portfolioRoot .pf-content .pf-note strong {font:700 22px var(--display);color:var(--ink)}
+#portfolioRoot .pf-explainer {padding-top:13px;border-top:1px solid var(--paper-3);line-height:1.6}
+#portfolioRoot .pf-content .pf-empty .pf-action {margin:5px auto}
+#portfolioRoot .pf-note {padding-top:13px;border-top:1px solid var(--paper-3)}
+#portfolioRoot .pf-more {color:var(--accent);font-size:14px;padding:12px 0;display:block;width:100%;border-top:1px solid var(--paper-3)}
+#portfolioRoot .pf-more:hover {text-decoration:underline}
+#portfolioRoot .pf-empty {color:var(--ink-3);font-size:15px;padding:14px 0 4px;line-height:1.6}
+#portfolioRoot .pf-empty a {display:inline-block}
+#portfolioRoot .pf-busy {display:grid;min-height:190px;place-items:center;font-size:16px;color:var(--ink-2)}
+#portfolioRoot .pf-guest {
+  margin-block:clamp(12px,6vh,64px);text-align:center;display:grid;justify-items:center;
+  padding-block:clamp(48px,8vh,92px);background:radial-gradient(ellipse at center top,var(--tint),var(--paper) 72%);
+}
+#portfolioRoot .pf-guest svg {width:112px;height:92px;margin-bottom:24px}
+#portfolioRoot .pf-guest p {max-width:43ch;font-size:17px;color:var(--ink-2);margin:14px 0 24px}
+#portfolioRoot .pf-connect {background:var(--brand);font-size:16px;color:white;padding:12px 24px}
+#portfolioRoot .pf-connect:hover {background:#173bd9}
+#portfolioRoot .pf-guest small {margin-top:14px}
+
+@media (max-width:940px) {
+  #portfolioRoot .pf-summary {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #portfolioRoot .pf-ring {display:none}
+  #portfolioRoot .pf-position {gap:12px}
+  #portfolioRoot .pf-line {flex-wrap:wrap}
+}
+@media (max-width:760px) {
+  #portfolioRoot {--pf-gap:14px}
+  #portfolioRoot .pf-grid,#portfolioRoot .pf-summary {grid-template-columns:minmax(0,1fr)}
+  #portfolioRoot .pf-summary {gap:16px;background:linear-gradient(var(--tint),var(--paper) 48%)}
+  #portfolioRoot .pf-ring {display:block}
+  #portfolioRoot .pf-legend button {padding-block:8px}
+  #portfolioRoot .pf-position:not(.pf-labels) {
+    grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto;align-items:start;gap:13px;
+  }
+  #portfolioRoot .pf-position.pf-labels {display:none}
+  #portfolioRoot .pf-position>div:first-child {grid-column:1/-1;grid-row:1;padding-right:84px}
+  #portfolioRoot .pf-position>div:nth-child(2) {text-align:left}
+  #portfolioRoot .pf-position>.pf-action {grid-area:1/2;justify-self:end}
+  #portfolioRoot .pf-mobile {display:block;margin:0 0 3px}
+  #portfolioRoot .pf-heading .pf-copy {font-size:13px}
+}
+@media (max-width:540px) {
+  #portfolioRoot {--pf-gap:12px;--pf-pad:16px}
+  #portfolioRoot .pf-heading {gap:8px;margin-top:0}
+  #portfolioRoot .pf-heading>div {gap:10px}
+  #portfolioRoot .pf-heading h1 {font-size:29px}
+  #portfolioRoot .pf-heading .pf-reload {padding:8px;font-size:13px;gap:5px}
+  #portfolioRoot .pf-ring {display:none}
+  #portfolioRoot .pf-weights {position:relative;padding-top:16px}
+  #portfolioRoot .pf-bar {display:block;position:absolute;inset:0 0 auto;height:7px;border-radius:4px}
+  #portfolioRoot .pf-summary details {margin-bottom:0}
+  #portfolioRoot .pf-panel {border-radius:16px}
+  #portfolioRoot .pf-title h2 {font-size:21px}
+  #portfolioRoot :is(.pf-action,.pf-reload) {padding:8px 10px;font-size:13px;min-height:38px}
+  #portfolioRoot .pf-hold {grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:8px;font-size:14px}
+  #portfolioRoot .pf-hold>:is(:nth-child(2),:nth-child(3)) {display:none}
+  #portfolioRoot .pf-hold .pf-compact {display:block}
+  #portfolioRoot .pf-hold .pf-asset b {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  #portfolioRoot .pf-hold .pf-tag {margin:4px 0 0}
+  #portfolioRoot .pf-hold .pf-copy {white-space:nowrap}
+  #portfolioRoot .pf-hold.pf-labels {font-size:12px}
+  #portfolioRoot .pf-asset {gap:8px}
+  #portfolioRoot .pf-asset>.ticon {width:28px;height:28px}
+  #portfolioRoot .pf-asset .pairicons .ticon {width:27px;height:27px}
+  #portfolioRoot .pf-asset .pf-copy {font-size:11px;gap:3px}
+  #portfolioRoot .pf-asset .pf-copy svg {display:none}
+  #portfolioRoot .pf-mobile {font-size:12px}
+  #portfolioRoot .pf-content .pf-empty {font-size:14px}
+  #portfolioRoot .pf-line {gap:9px}
+  #portfolioRoot .pf-note {font-size:12px}
+}
+@media (max-width:420px) {
+  #portfolioRoot .pf-heading>div {width:100%;justify-content:space-between}
+  #portfolioRoot .pf-heading .pf-reload {padding-inline:12px}
+  #portfolioRoot .pf-position .pairicons {display:none}
+}

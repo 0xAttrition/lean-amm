@@ -1,6 +1,7 @@
 // Execute the production relay filters in isolated JS contexts. Never start
 // the server or call a provider. Exercise both release settings in memory
 // without changing the actual web or server configuration.
+import { receiptPacket, receiptSimulation, receiptScan } from "../src/presaleWire.js";
 import { existsSync, readFileSync } from "node:fs";
 import vm from "node:vm";
 import { createHash, verify as verifySignature } from "node:crypto";
@@ -54,7 +55,7 @@ for (const [env,expected] of [
 function loadRelay(railway,gate) {
   const requests = [];
   const context = vm.createContext({
-    Buffer, createHash, verifySignature, gate, process: {env:{LEAN_AMM_PROGRAM:railway?v1.toBase58():V2_PROGRAM}},
+    Buffer, createHash, verifySignature, receiptPacket, receiptSimulation, receiptScan, gate, process: {env:{LEAN_AMM_PROGRAM:railway?v1.toBase58():V2_PROGRAM}},
     UPSTREAM: "local-fixture", AbortSignal: { timeout:()=>undefined },
     upstream: async(method,params) => { requests.push({method,params}); return {status:200,body:Buffer.alloc(0)}; },
     fetch: async (destination, options) => {

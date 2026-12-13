@@ -299,6 +299,12 @@ function fromSnapshot(p, data, clock) {
   return trackHookPool(pool,data.slice(0,5));
 }
 
+// Read-only checks already have the pool, mints, vaults and Clock in one
+// finalized batch. Quoting or signing still requires hook and rent checks.
+export function inspectPoolSnapshot(p,data) {
+  return fromSnapshot(p,data,clockOf(data[5]));
+}
+
 async function attachRent(connection, pools) {
   await inspectPoolHooks(connection,pools);
   const native = pools.filter(p => eq(p.mintA, WSOL) || eq(p.mintB, WSOL));

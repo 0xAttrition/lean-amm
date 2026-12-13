@@ -439,3 +439,37 @@ footer.lc-foot .wrap{display:grid;grid-template-columns:1.65fr 1fr 1fr 1fr;align
   .nav .tabs{gap:3px}
   .nav .tabs a{letter-spacing:-.035em}
 }
+
+/* Keep the portfolio and trading views within reach on small screens. */
+.lc-more { display:none; }
+@media(min-width:981px) and (max-width:1200px){
+  .nav .wrap { gap:12px }
+  .nav .tabs { gap:12px }
+  .nav .tabs a { font-size:14px }
+  .nav .tabs [data-view=pairs] span:first-child { display:none }
+  .nav .tabs [data-view=pairs] span:last-child { text-transform:capitalize }
+}
+@media(max-width:625px){
+  .nav .tabs { overflow:visible; gap:4px }
+  .nav .tabs>a:is([data-view=stake],[data-view=docs],[data-view=agents],[href^="https://launch."]) { display:none }
+  .nav .tabs [data-view=pairs] span:first-child { display:none }
+  .nav .tabs [data-view=pairs] span:last-child { text-transform:capitalize }
+  .nav .tabs .lc-more { display:block; position:relative; font-size:14px; color:var(--ink-2) }
+  .lc-more summary { display:flex; align-items:center; cursor:pointer; min-height:45px; list-style:none; gap:3px }
+  .lc-more summary::-webkit-details-marker { display:none }
+  .lc-more[open] summary { color:var(--accent) }
+  .lc-more>div { position:absolute; z-index:10; right:0; top:100%; min-width:165px; padding:6px; border:1px solid var(--paper-3); border-radius:14px; background:var(--paper); box-shadow:var(--shade) }
+  .nav .tabs .lc-more a { justify-content:flex-start; padding:0 14px; min-height:44px; font-size:15px; border-radius:9px }
+  .lc-more a:hover { background:var(--paper-2) }
+}
+@media(max-width:390px){
+  .nav .tabs .lc-more {font-size:12px}
+}
+.pf-extra-line {line-height:1.35}
+.pf-extra-line > div {min-width:0;overflow-wrap:anywhere}
+.pf-item-link {color:var(--ink);font-weight:600;display:block}
+.pf-extra-line small,.pf-note small,.pf-explainer {display:block;font-size:13px;color:var(--ink-3);line-height:1.45;margin-top:4px}
+.pf-extra-line > div > .pf-action {display:inline-block;margin-top:5px}
+.pf-note {padding:8px 0 16px}
+.pf-note strong {font-size:24px;letter-spacing:-.035em}
+.pf-explainer {margin:12px 0 0}

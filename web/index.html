@@ -14,6 +14,8 @@
 <script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="markets.css">
+<link rel="stylesheet" href="verification.css">
+<link rel="stylesheet" href="portfolio.css">
 </head>
 <body>
 <a class="skip" href="#main" id="skip">Skip to content</a>
@@ -24,11 +26,22 @@
       <a href="#swap" data-view="swap">Swap</a>
       <a href="#pairs" data-view="pairs" aria-label="New pairs"><span>New&nbsp;</span><span>pairs</span></a>
       <a href="#pools" data-view="pools">Pools</a>
+      <a href="#portfolio" data-view="portfolio">Portfolio</a>
       <a href="#stake" data-view="stake">Stake</a>
       <a href="#launch" data-view="launch">Launch</a>
       <a href="https://launch.leanclient.app/">Presales</a>
       <a href="/agents" data-view="agents">Agents</a>
       <a href="/docs" data-view="docs">Docs</a>
+      <details class="lc-more">
+        <summary>More <span aria-hidden="true">⌄</span></summary>
+        <div>
+          <a href="#stake">Stake SOL</a>
+          <a href="https://launch.leanclient.app/">Presales ↗</a>
+          <a href="https://proofs.leanclient.app/">Proofs ↗</a>
+          <a href="/agents">Agents</a>
+          <a href="/docs">Docs</a>
+        </div>
+      </details>
     </nav>
     <div class="utilities">
       <button class="iconbtn" id="theme" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">
@@ -43,6 +56,9 @@
 
 <main class="wrap" id="main" tabindex="-1">
   <!-- ======================= swap ======================= -->
+  <section class="view" id="view-portfolio" aria-labelledby="portfolioTitle" hidden>
+    <div id="portfolioRoot"></div>
+  </section>
   <section class="view" id="view-swap" aria-labelledby="swapTitle">
     <div class="swap-wrap">
       <div class="scene">
@@ -483,6 +499,7 @@
     </div>
     <nav aria-label="Products">
       <strong>Products</strong>
+      <a href="https://leanclient.app/portfolio">Portfolio</a>
       <a href="https://leanclient.app/#swap">Swap</a>
       <a href="https://leanclient.app/pairs">New pairs</a>
       <a href="https://leanclient.app/#launch">Launchpad</a>

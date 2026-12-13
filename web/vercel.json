@@ -27,6 +27,7 @@
   "rewrites": [
     { "source": "/api/validator", "destination": "https://leanclient.app/api/validator" },
     { "source": "/pairs", "destination": "/index.html" },
+    { "source": "/portfolio", "destination": "/index.html" },
     { "source": "/front", "destination": "/front.html" },
     {
       "source": "/stake",

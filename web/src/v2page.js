@@ -5,6 +5,7 @@ import { live, state, program, verified, warnings, pct, reason, owned } from "./
 import * as amm from "./amm.js";
 import * as tokens from "./tokens.js";
 import { parseUnits,plain } from "./trade.js";
+import { mountChecks } from "./verification.js";
 
 const $ = id => document.getElementById(id);
 const show = (id,enabled) => { $(id).hidden = !enabled; };
@@ -230,6 +231,7 @@ export function setupV2(io) {
     $("vPositionInfo").innerHTML=dropdown+`<div class="facts">${fact("V2 pool",link(p.address))}
       ${both("Reserves",p,p.resA,p.resB)}${fact("Pool fee",pct(p.rate))}${totals}</div>${warnings(p)}`;
     if ($("vSelectNft")) $("vSelectNft").onchange=e=>showPosition(p,e.target.value);
+    mountChecks($("vPositionInfo"),{pool:p,pools:state.pools,position:pos,connection:()=>io.connection});
     const ops=$("vPositionOps");
     const blocked=p.positionBlocked||p.blocked||p.impaired;
     if (blocked) ops.innerHTML='<p class="danger-note">'+esc(typeof blocked==="string"?blocked:"Position changes are unavailable for this pool.")+'</p>';

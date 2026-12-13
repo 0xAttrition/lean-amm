@@ -1,6 +1,7 @@
 import { createChart, CrosshairMode } from "lightweight-charts";
 import { bindPresales } from "./presales.js";
 import { createMarketData } from "./marketData.js";
+import { mountChecks } from "./verification.js";
 import * as tokens from "./tokens.js";
 import { icon,guardIcons } from "./picker.js";
 
@@ -50,7 +51,7 @@ export function orderedPairs(rows,opts) {
     });
 }
 
-export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMarket}) {
+export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMarket,legacyProgram}) {
   const service=createMarketData({api,connection});
   let saved=[];
   try{const s=JSON.parse(store.get("amm.favorites","[]"));if(Array.isArray(s))saved=s.filter(tokens.isAddress).slice(-500);}catch{}
@@ -165,9 +166,14 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
   function empty(text){
     reset();$("chart").innerHTML=`<div class="chart-empty"><span>${esc(text)}</span></div>`;
   }
+  function showChecks(mint,p){
+    mountChecks($("mkDetails"),{mint,pool:p?.pool,pools:pools(),legacyProgram,connection,
+      external:p?.external?p.id:null},"token");
+  }
   function stats(){
     if(!detail)return;
     const p=detail.pair,h=detail.history;
+    showChecks(p.base,p);
     const usdHistory=h?.currency==="USD";
     const currency=h?.currency || (known(p.price)?"USD":p.quote);
     const end=h?.candles?.at(-1)?.close;
@@ -254,6 +260,7 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
   function refresh(mint){
     const id=++generation;
     const selection=current(mint);
+    if(!selection.p)showChecks(mint,null);
     if(!detail || detail.pair.base!==mint || detail.pair.id!==selection.p?.id){
       onPress("mkTradesFilter","side","");
       side="";detail=null;favorite();
@@ -272,6 +279,7 @@ export function setupMarkets({api,connection,pools,store,nativeInfo,ready,onMark
         ({p,candidates}=current(mint));
       }
       if(!p){
+        showChecks(mint,null);
         empty(ready()?"No matching market was found. Check the token and pool addresses.":"Looking for this pool…");
         $("tkTradeRows").innerHTML='<tr><td colspan="6" class="mk-empty">No market selected.</td></tr>';
         return;

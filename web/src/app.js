@@ -15,7 +15,10 @@ import * as amm from "./amm.js";
 import * as tokens from "./tokens.js";
 import * as sp from "./stakepool.js";
 import { parseUnits, plain, viaPools, routeRate, refreshTrade, freshPool } from "./trade.js";
+import { setupPortfolio } from "./portfolio.js";
+import { portfolioExtras } from "./portfolioExtras.js";
 import { setupMarkets } from "./markets.js";
+import { poolButton,bindPoolChecks,mountChecks } from "./verification.js";
 import { createJupiter, buildJupiter, verifyJupiter, viaStakeV2, buildStakeV2, viaPoolsV2, buildPoolsV2 } from "./routes.js";
 import { pickToken, setUpPicker, icon, guardIcons } from "./picker.js";
 
@@ -133,7 +136,7 @@ function onWallet() {
   c.title = user ? "Disconnect" : "";
   held = null;
   balances = { sol:0n, tokens:new Map() };
-  unstakes = [];
+  unstakes = []; unstakesReady = false; ++stakeRead;
   reviewed = null;
   $("reviewDialog").close();
   render();
@@ -308,15 +311,21 @@ function route(from, to, amount) {
 // lSOL, Lean's staked SOL (an SPL stake pool, web/src/stakepool.js): SOL becomes lSOL at the pool's rate
 // and lSOL becomes SOL from the pool's reserve, with no pool and no slippage in between.
 const LSOL = cfg.lsol?.mint || "";
-let stakePool = null, reserveFree = 0n, epoch = null, stakeRent = 0, unstakes = [];
+let stakePool = null, reserveFree = 0n, epoch = null, stakeRent = 0, unstakes = [], unstakesReady = false, stakeRead = 0;
 
 /** The wallet's stake accounts (it is their withdrawer): unstakes on their way, or ready to claim. */
 async function loadUnstakes() {
-  if (!user) { unstakes = []; return; }
-  const payer = user, reader = connection;
-  const list = await reader.getProgramAccounts(sp.STAKE_PROGRAM, { filters: [{ dataSize: sp.STAKE_ACCOUNT_SIZE }, { memcmp: { offset: 44, bytes: user.toBase58() } }] });
-  if (payer !== user || reader !== connection) return;
-  unstakes = list.map((a) => sp.parseStakeAccount(a.pubkey, a.account.lamports, a.account.data)).filter((x) => x && x.withdrawer.equals(user));
+  const seq=++stakeRead, payer=user, reader=connection;
+  if(!payer){unstakes=[];unstakesReady=false;return;}
+  const current=()=>seq===stakeRead&&payer===user&&reader===connection;
+  try {
+    const list=await reader.getProgramAccounts(sp.STAKE_PROGRAM,{ filters:[{dataSize:sp.STAKE_ACCOUNT_SIZE},{memcmp:{offset:44,bytes:payer.toBase58()}}] });
+    if(!current())return;
+    unstakes=list.map(a=>sp.parseStakeAccount(a.pubkey,a.account.lamports,a.account.data)).filter(x=>x&&x.withdrawer.equals(payer));
+    unstakesReady=true;
+  } catch {
+    if(current()){unstakes=[];unstakesReady=false;}
+  }
 }
 const reserveSol = () => (reserveFree > 0n ? num(Number(reserveFree) / 1e9) : "0");
 /** Hours until the current epoch ends (slots are about 0.4 s). */
@@ -625,7 +634,7 @@ function renderV2Row(p) {
   return `<div class="prow v-row">
     <div class="pair"><span class="pairicons">${icon(tokens.info(p.mintA))}${icon(tokens.info(p.mintB))}</span>
       <div><b>${a} / ${b} <span class="chip v-tag">V2 · ${next.pct(p.rate)}</span></b>
-        <small><a target="_blank" rel="noopener" href="${solscan("account",id)}">${tokens.short(id)}</a> ${poolChart(p)}</small>
+        <small><a target="_blank" rel="noopener" href="${solscan("account",id)}">${tokens.short(id)}</a> ${poolChart(p)} ${poolButton(id)}</small>
         ${status?`<small class="${blocked?"bad":"warn"}">${esc(status)}</small>`:""}
         ${p.adjustable && !status.startsWith("Adjustable")?'<small class="bad">Adjustable · effectively unlocked</small>':""}</div></div>
     <div class="num"><span class="k">Liquidity</span>${tvl && !p.impaired?dollars(tvl):"–"}</div>
@@ -669,7 +678,7 @@ function renderPools() {
     const h = lpHeld(p);
     const share = h > 0n && p.shares > 0n ? `<span class="chip mine">${((Number(h) / Number(p.shares)) * 100).toPrecision(3)}%</span>` : `<span style="color:var(--ink-3)">–</span>`;
     return `<div class="prow">
-      <div class="pair"><span class="pairicons">${icon(ia)}${icon(ib)}</span><div><b>${esc(sym(p.mintA))} / ${esc(sym(p.mintB))} <span class="chip">${modern?"V1 · ":""}${p.fee / 100}%</span>${launch}</b><small><a href="${solscan("account", p.address.toBase58())}" target="_blank" rel="noopener">${tokens.short(p.address)}</a> ${poolChart(p)}</small></div></div>
+      <div class="pair"><span class="pairicons">${icon(ia)}${icon(ib)}</span><div><b>${esc(sym(p.mintA))} / ${esc(sym(p.mintB))} <span class="chip">${modern?"V1 · ":""}${p.fee / 100}%</span>${launch}</b><small><a href="${solscan("account", p.address.toBase58())}" target="_blank" rel="noopener">${tokens.short(p.address)}</a> ${poolChart(p)} ${poolButton(k)}</small></div></div>
       <div class="num"><span class="k">Liquidity</span>${tvl ? dollars(tvl) : "–"}</div>
       <div class="num"><span class="k">Price</span>${price}</div>
       <div class="num" style="font-size:14px"><span class="k">Reserves</span>${fmt(p.resA, p.decA, 2)} ${esc(sym(p.mintA))}<br>${fmt(p.resB, p.decB, 2)} ${esc(sym(p.mintB))}</div>
@@ -678,6 +687,7 @@ function renderPools() {
     </div>`;
   }).join("");
   guardIcons($("poolList"));
+  bindPoolChecks($("poolList"),rows,{pools:combined,connection:()=>connection,legacyProgram:program});
 }
 
 // ------------------------------------------------------------------ rendering: manage (deposit / withdraw)
@@ -687,6 +697,7 @@ function renderManage() {
   if (!p) return;
   $("mgTitle").innerHTML = `<span class="pairicons">${icon(tokens.info(p.mintA))}${icon(tokens.info(p.mintB))}</span><span>${esc(sym(p.mintA))} / ${esc(sym(p.mintB))} · ${p.fee / 100}%</span>`;
   guardIcons($("mgTitle"));
+  mountChecks($("mgFacts"),{pool:p,pools:[...next.state.pools,...pools],connection:()=>connection,legacyProgram:program});
   const h = lpHeld(p);
   const mine = h > 0n ? amm.withdrawQuote(p, h) : null;
   $("mgFacts").innerHTML = fact("Reserves", `${fmt(p.resA, p.decA, 2)} ${esc(sym(p.mintA))} + ${fmt(p.resB, p.decB, 2)} ${esc(sym(p.mintB))}`)
@@ -812,7 +823,7 @@ function render() {
   if (activeTx) return;
   modern?.renderStatus(); renderSwap(); renderPools(); renderManage();
   if (!modern) renderOpen();
-  renderLaunch(); renderStake(); renderFeed();
+  renderLaunch(); renderStake(); renderFeed(); portfolio.render();
 }
 
 // ------------------------------------------------------------------ views (#swap, #pools, #create)
@@ -821,12 +832,13 @@ function showView() {
   if(/^#(node|proven|parts|inside|why|works|start|build)$/.test(location.hash) && document.documentElement.hasAttribute("data-client")){
     location.replace("/node"+location.hash);return;
   }
-  const views = ["swap", "pairs", "token", "stake", "launch", "pools", "create"];
+  const views = ["swap", "pairs", "portfolio", "token", "stake", "launch", "pools", "create"];
   const param = new URLSearchParams(location.search).get("t");
   const tParam = param && tokens.isAddress(param) ? param : null;
-  let v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : /\/stake\/?$/.test(location.pathname) ? "stake" : tParam ? "token" : /^\/pairs\/?$/.test(location.pathname) ? "pairs" : "swap";
+  let v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : /^\/portfolio\/?$/.test(location.pathname) ? "portfolio" : /\/stake\/?$/.test(location.pathname) ? "stake" : tParam ? "token" : /^\/pairs\/?$/.test(location.pathname) ? "pairs" : "swap";
   if (v === "token" && !tParam) v = "pairs";
   for (const id of views) $("view-" + id).hidden = id !== v;
+  portfolio.show(v === "portfolio");
   placeSwapCard(v === "token");
   if (v === "token") openToken(tParam);
   else {
@@ -842,7 +854,7 @@ function showView() {
     if (a.dataset.view === current) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
-  document.title = ({swap:"Swap", pairs:"New pairs", token:"Token", stake:"Stake", launch:"Launchpad", pools:"Pools", create:"New pool"})[v] + " · Lean AMM";
+  document.title = ({swap:"Swap", portfolio:"Portfolio", pairs:"New pairs", token:"Token", stake:"Stake", launch:"Launchpad", pools:"Pools", create:"New pool"})[v] + " · Lean AMM";
   if(document.documentElement.hasAttribute("data-client"))document.title=v==="swap"?"Lean Client · Swap on Solana":document.title.replace("· Lean AMM","· Lean Client");
   if (v === "create" && !modern && !open.infoA) refreshOpenMints().then(renderOpen);
   scrollTo({ top: 0 });
@@ -893,7 +905,7 @@ async function run(button, label, build, after) {
       check();
       button.textContent = "Check your wallet…";
       busy.querySelector(":scope > span").textContent = "Waiting for your wallet to sign";
-      sent = await walletSign(tx, check, built.onRejected);
+      sent = await walletSign(tx, () => { check(); built.ensureCurrent?.(); }, built.onRejected);
       button.textContent = "Confirming…";
       busy.querySelector(":scope > span").textContent = "Waiting for network confirmation";
       return sent;
@@ -916,6 +928,7 @@ async function run(button, label, build, after) {
     button.disabled = false;
     render();
     await loadPools();
+    if (ok && payer === user && reader === connection) void portfolio.refreshBalances();
   }
   return ok;
 }
@@ -1713,7 +1726,7 @@ $("setSave").onclick = () => {
   if (changed) {
     next.clear();
     connection = new Connection(rpcUrl(), "confirmed");
-    pools = []; stakePool = null; reserveFree = 0n; epoch = null; unstakes = [];
+    pools = []; stakePool = null; reserveFree = 0n; epoch = null; unstakes = []; unstakesReady = false; ++stakeRead;
     held = null; loadedOnce = false; balances = {sol:0n,tokens:new Map()};
     open.infoA = open.infoB = null; open.opened = null; readError = false;
     if (!modern && !$("view-create").hidden) refreshOpenMints().then(renderOpen);
@@ -1769,10 +1782,18 @@ const io = {
   }
 };
 const external=createJupiter(renderSwap);
-const markets=setupMarkets({api:API,connection:()=>connection,pools:()=>[...next.state.pools,...pools],store,
+const markets=setupMarkets({api:API,connection:()=>connection,pools:()=>[...next.state.pools,...pools],store,legacyProgram:program,
   ready:()=>loadedOnce||readError,nativeInfo,onMarket(href){history.pushState(null,"",href); showView();}});
 const modern=setupV2(io);
 const pad=modern ? launchpad(io,modern) : null;
+const portfolio=setupPortfolio({
+  root:$("portfolioRoot"),
+  snapshot:()=>({user,connection,pools,v2:next.state,stakePool,unstakes,unstakesReady,epoch,lsol:LSOL,loadedOnce,readError,stakeError}),
+  connect:askWallet,refresh:loadPools,manageV1:address=>openManage(address,"wd"),
+  manageV2:(pool,nft)=>modern?.showPosition(pool,nft),
+  extras:ctx=>portfolioExtras({...ctx,run,refresh:()=>portfolio.refreshExtras(),
+    current:()=>user===ctx.owner&&connection===ctx.connection&&!$("view-portfolio").hidden})
+});
 
 showView();
 render();

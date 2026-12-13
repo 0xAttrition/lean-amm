@@ -46,7 +46,7 @@ function build(tmp) {
   symlinkSync(modules,join(tmp,"node_modules"),"dir");
   for (const file of ["src","build.mjs","build-v2.mjs","package.json","index.html","guide-body.html",
     "agents-body.html","v2-agents.html","v2-body.html","v2-create.html","v2-dialogs.html","v2-launch.html",
-    "guide.css","agents.css","v2.css","style.css","markets.css","theme.js","logo.svg","lsol.json","lsol.png","shore.svg"])
+    "guide.css","agents.css","v2.css","style.css","markets.css","portfolio.css","verification.css","theme.js","logo.svg","lsol.json","lsol.png","shore.svg"])
     cpSync(join(web,file),join(tmp,file),{recursive:true});
   writeFileSync(join(tmp,"config.js"),"window.LEAN_AMM="+JSON.stringify(config));
   assert.match(before,/export const V2_ENABLED = (true|false);/);

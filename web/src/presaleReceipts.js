@@ -1,0 +1,125 @@
+import {PublicKey, SYSVAR_CLOCK_PUBKEY as clock, VersionedTransaction} from "@solana/web3.js";
+import {releases, saleAuthority, ownToken, receiptMessage} from "./presaleWire.js";
+
+const loader=new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");
+const mainnet="5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
+const check=ok=>{if(!ok)throw Error("This presale or receipt changed. Refresh the portfolio and review it again.");};
+const pk=(d,i)=>new PublicKey(d.subarray(i,i+32));
+const word=(d,i)=>d.readBigUInt64LE(i);
+const now=a=>{
+  check(a?.data.length===40&&String(a.owner)==="Sysvar1111111111111111111111111111111111111");
+  const t=a.data.readBigInt64LE(32);
+  check(Math.abs(Number(t)-Date.now()/1000)<180);
+  return t;
+};
+const data=(a,program,size,magic)=>{
+  check(a?.owner.equals(program)&&!a.executable&&a.data.length===size&&word(a.data,0)===magic);
+  return a.data;
+};
+function contribution(account,program,owner){
+  const d=data(account,program,80,0x3130545043524c4cn);
+  check(pk(d,40).equals(owner)&&word(d,72)>0n);
+  return {sale:pk(d,8),amount:word(d,72)};
+}
+export function presale(account,program,sale,time) {
+  const release=releases.get(String(program));
+  const d=data(account,program,744,0x3148434e55414c4cn);
+  const [authority,bump]=saleAuthority(sale,program);
+  const limit=BigInt(d.readUInt32LE(356))+(BigInt(d.readUInt32LE(372))<<32n);
+  check(release&&release.venue===d[10]&&release.capped===!!limit&&bump===d[8]&&d[9]===0&&
+        [1,2,3].includes(d[11])&&d[13]===9&&d[12]<=18&&d[600]<=1);
+  const start=word(d,184),end=word(d,192),deadline=word(d,200),soft=word(d,208),hard=word(d,216);
+  const sold=word(d,224),raised=word(d,256),used=word(d,272);
+  check(end>start&&deadline>=end&&hard>=soft&&soft>0n&&sold>0n);
+  if(d[11]===2)check(raised>=soft&&used===(raised>hard?hard:raised));
+  const phase=d[11]===2?"claim":d[11]===3?"cancelled":time<start?"upcoming":
+    time<end&&!(d[600]&&raised>=hard)?"open":(time>=end&&raised<soft)||time>=deadline?"refund":"finalize";
+  return {sale,program,authority,owner:pk(d,112),mint:pk(d,16),vault:pk(d,48),decimals:d[12],
+    phase,limit,sold,raised,used};
+}
+export async function position(account,receipt,row,owner) {
+  const {amount,sale}=contribution(account,row.program,owner);
+  check(row.sale.equals(sale)&&amount<=row.raised);
+  if(row.limit){
+    const seed=String.fromCharCode(...sale.toBytes().map(x=>48+(x&63)));
+    check(amount<=row.limit&&receipt.equals(await PublicKey.createWithSeed(owner,seed,row.program)));
+  }
+  const claim=row.phase==="claim";
+  return {...row,receipt,amount,tokens:claim?amount*row.sold/row.raised:0n,
+    back:claim?amount*(row.raised-row.used)/row.raised:
+      ["cancelled","refund"].includes(row.phase)?amount:0n};
+}
+
+// Scan only the two account layouts for this wallet. Each result must match
+// the discriminator, release, authority, exact wallet and funding record.
+export async function readPresales(c,owner,signal) {
+  check(await c.getGenesisHash()===mainnet);
+  const rows=[],created=[],receipts=[];
+  let incomplete=false;
+  const scans=Array.from(releases.keys(),p=>new PublicKey(p)).flatMap(program=>[[80,40],[744,112]].map(([size,offset])=>async()=>{
+    signal.throwIfAborted();
+    try{
+      const items=await c.getProgramAccounts(program,{commitment:"finalized",filters:[{dataSize:size},{memcmp:{offset,bytes:String(owner)}}]});
+      for(const {pubkey,account} of items){
+        try{
+          if(size===80)receipts.push({program,pubkey,account,...contribution(account,program,owner)});
+          else created.push({account,program,pubkey});
+        }catch{incomplete=true;}
+      }
+    }catch{incomplete=true;}
+  }));
+  const worker=async()=>{while(scans.length)await scans.shift()();};
+  await Promise.all([worker(),worker(),worker()]);
+  signal.throwIfAborted();
+  const time=now(await c.getAccountInfo(clock,"finalized"));
+  for(let i=0;i<receipts.length;i+=80){
+    signal.throwIfAborted();
+    const batch=receipts.slice(i,i+80);
+    try{
+      const sales=await c.getMultipleAccountsInfo(batch.map(r=>r.sale),"finalized");
+      for(const [j,r] of batch.entries())try{
+        rows.push(await position(r.account,r.pubkey,presale(sales[j],r.program,r.sale,time),owner));
+      }catch{incomplete=true;}
+    }catch{incomplete=true;}
+  }
+  for(const x of created)try{
+    const r=presale(x.account,x.program,x.pubkey,time);
+    check(r.owner.equals(owner));
+    rows.push(r);
+  }catch{incomplete=true;}
+  return {rows,incomplete};
+}
+const hash=async data=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),x=>x.toString(16).padStart(2,"0")).join("");
+async function checkRelease(program,programData,executable,storage) {
+  const pin=releases.get(String(program)),d=storage?.data;
+  check(pin&&executable?.owner.equals(loader)&&executable.executable&&executable.data.length===36&&
+    executable.data.readUInt32LE()===2&&pk(executable.data,4).equals(programData)&&
+    storage?.owner.equals(loader)&&!storage.executable&&d.length>=45+pin.size&&d.readUInt32LE()===3&&d[12]===0&&
+    !d.subarray(45+pin.size).some(Boolean)&&await hash(d.subarray(45,45+pin.size))===pin.hash);
+}
+export async function payment(c,owner,r,current) {
+  check(current()&&r.receipt&&["claim","refund","cancelled"].includes(r.phase)&&await c.getGenesisHash()===mainnet);
+  const {sale,receipt,program,mint,vault}=r;
+  const [pd]=PublicKey.findProgramAddressSync([program.toBytes()],loader);
+  const [p,d,s,a,ma,va,time]=await c.getMultipleAccountsInfo([program,pd,sale,receipt,mint,vault,clock],"finalized");
+  await checkRelease(program,pd,p,d);
+  const fresh=await position(a,receipt,presale(s,program,sale,now(time)),owner);
+  check(current()&&fresh.mint.equals(mint)&&fresh.vault.equals(vault)&&fresh.phase===r.phase&&fresh.amount===r.amount&&
+    fresh.tokens===r.tokens&&fresh.back===r.back&&fresh.decimals===r.decimals);
+  const kind=r.phase==="claim"?"claim":"refund",token=ma?.owner;
+  let create=false;
+  if(kind==="claim"){
+    check(ma&&!ma.executable&&ma.data.length>=82&&ma.data[44]===r.decimals&&ma.data[45]===1&&
+      va&&!va.executable&&va.owner.equals(token)&&va.data.length>=165&&pk(va.data,0).equals(mint)&&
+      pk(va.data,32).equals(fresh.authority)&&word(va.data,64)>=fresh.tokens);
+    const to=await c.getAccountInfo(ownToken(owner,mint,token),"finalized");
+    create=to===null;
+    if(!create)check(to.owner.equals(token)&&!to.executable&&to.data.length>=165&&pk(to.data,0).equals(mint)&&pk(to.data,32).equals(owner));
+  }
+  const {blockhash}=await c.getLatestBlockhash("confirmed");
+  const tx=new VersionedTransaction(receiptMessage({owner,sale,receipt,program,kind,token,mint,vault,create},blockhash));
+  const {value}=await c.simulateTransaction(tx,{commitment:"confirmed",sigVerify:false,replaceRecentBlockhash:true});
+  check(current()&&value?.err===null);
+  const ensureCurrent=()=>check(current());
+  return {tx,signers:[],beforeSign:ensureCurrent,ensureCurrent};
+}

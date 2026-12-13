@@ -1,0 +1,134 @@
+/* Token, pool and position checks use the same rows on cards and in dialogs. */
+.vc-panel {
+  --pad:16px;
+  min-width:0;
+  overflow-wrap:anywhere;
+  container-type:inline-size;
+  color:var(--ink);
+  font:450 14px/1.5 var(--sans);
+  text-align:left;
+}
+.vc-panel * {min-width:0}
+.vc-panel :is(p,summary) {margin:0}
+.vc-panel summary {list-style:none;cursor:pointer}
+.vc-panel summary::-webkit-details-marker {display:none}
+.vc-panel summary::after {
+  content:"";
+  width:7px;
+  height:7px;
+  flex:none;
+  margin:0 3px 3px;
+  border:solid var(--ink-3);
+  border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg);
+}
+.vc-panel details[open]>summary::after {transform:rotate(225deg);margin-block:4px 0}
+.vc-panel :is(summary,button,a):focus-visible,.vc-button:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.vc-wrap {
+  background:var(--paper);
+  border:1px solid var(--paper-3);
+  border-radius:15px;
+  padding-inline:var(--pad);
+  box-shadow:var(--shade);
+}
+.vc-wrap>summary {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-height:54px;
+  color:var(--ink);
+  font:650 17px/1.25 var(--display);
+  letter-spacing:-.025em;
+}
+.vc-wrap>summary span {flex:1}
+.vc-wrap>summary svg {color:var(--accent);flex:none}
+.vc-toolbar {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px 10px;
+  flex-wrap:wrap;
+  color:var(--ink-3);
+  font-size:12px;
+  font-variant-numeric:tabular-nums;
+  padding-bottom:9px;
+  border-bottom:1px solid var(--paper-3);
+}
+.vc-toolbar button,.vc-button {
+  color:var(--accent);
+  font:600 13px/1.3 var(--sans);
+  border:0;
+  background:transparent;
+  padding:4px 0;
+  min-height:28px;
+  white-space:nowrap;
+}
+.vc-toolbar [role=status] {display:grid;gap:1px}
+.vc-toolbar button:is(:hover,:focus-visible),.vc-button:is(:hover,:focus-visible,[aria-expanded=true]) {text-decoration:underline}
+.vc-toolbar button:disabled {opacity:.6;cursor:progress}
+.vc-button {margin-left:5px}
+.vc-row {border-bottom:1px solid var(--paper-3)}
+.vc-row summary {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  padding-block:10px;
+  min-height:45px;
+  line-height:1.35;
+  font-weight:550;
+}
+.vc-row summary:hover>span,.vc-wrap>summary:hover {color:var(--accent)}
+.vc-row summary>span {flex:1;unicode-bidi:isolate}
+.vc-row summary b {
+  flex:0 1 auto;
+  max-width:59%;
+  font:600 12px/1.4 var(--sans);
+  border-radius:7px;
+  padding:3px 7px;
+  text-align:right;
+  background:color-mix(in srgb,currentColor 8%,var(--paper));
+}
+.vc-good {color:var(--ok)}
+.vc-plain {color:var(--accent)}
+.vc-watch {color:var(--warn)}
+.vc-muted {color:var(--ink-3)}
+.vc-danger {color:var(--bad)}
+.vc-row .vc-data {
+  display:grid;
+  gap:9px;
+  max-width:78ch;
+  padding:1px 0 16px;
+  color:var(--ink-2);
+  font-size:13px;
+}
+.vc-data strong {font-weight:650;color:var(--ink)}
+.vc-address {display:grid;gap:1px;font-size:12px;color:var(--ink-3)}
+.vc-panel a {color:var(--accent);font-weight:600}
+.vc-panel a:hover {text-decoration:underline}
+.vc-address a,.vc-panel code {font:500 12px/1.5 var(--mono);overflow-wrap:anywhere}
+.vc-panel .vc-note {padding-block:12px;font-size:12px;color:var(--ink-3)}
+.vc-panel .vc-note+.vc-note,.vc-rows:has(.vc-note)+.vc-note {padding-top:0}
+.vc-conflict {
+  display:grid;
+  gap:6px;
+  margin-bottom:10px;
+  border:1px solid color-mix(in srgb,var(--warn) 32%,var(--paper));
+  background:color-mix(in srgb,var(--warn) 6%,var(--paper));
+  padding:12px var(--pad);
+  font-size:13px;
+  border-radius:13px;
+}
+.vc-conflict strong {font-size:14px;color:var(--warn)}
+.vc-inline {grid-column:1/-1;min-width:0}
+.vc-list .vc-wrap,.vc-manage .vc-wrap {box-shadow:none;border-radius:12px}
+.vc-manage .vc-wrap>summary {min-height:45px;font-size:15px}
+@container (max-width:310px) {
+  .vc-wrap {padding-inline:11px}
+  .vc-row summary {font-size:13px;gap:5px}
+  .vc-row summary b {font-size:11px}
+  .vc-toolbar {font-size:11px}
+}
+@container (min-width:690px) {
+  .vc-rows {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
+  .vc-rows .vc-note {grid-column:1/-1}
+}

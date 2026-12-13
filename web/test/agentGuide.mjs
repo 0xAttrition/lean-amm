@@ -14,12 +14,18 @@ export async function checkAgentGuide(page, base, v2) {
   };
   const fits = async width => {
     await page.setViewportSize({ width, height: 840 });
+    const more=page.locator(".lc-more");
+    const compact=await more.isVisible();
+    if(compact)await more.locator("summary").click();
     assert(await page.evaluate(() => {
-      const nav = document.querySelector(".tabs"), agents = nav.querySelector('[data-view="agents"]');
+      const nav = document.querySelector(".tabs");
+      const agents = nav.querySelector(".lc-more").offsetWidth ?
+        nav.querySelector('.lc-more a[href="/agents"]') : nav.querySelector('[data-view="agents"]');
       const right = agents.getBoundingClientRect().right;
       return right > 0 && right <= nav.getBoundingClientRect().right + 1 &&
         document.documentElement.scrollWidth <= innerWidth;
     }), "Agents layout at " + width);
+    if(compact)await page.keyboard.press("Escape");
   };
   await active("lean");
   assert.match(await page.textContent("#lean"), /register_program/);

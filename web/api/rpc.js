@@ -6,6 +6,7 @@
 // rate one person at the page needs. It is not an open RPC proxy.
 const UPSTREAM = process.env.HELIUS_RPC_URL || process.env.MAINNET_RPC_URL || process.env.RPC_URL || "https://api.mainnet-beta.solana.com";
 import { createHash, verify as verifySignature } from "node:crypto";
+import {receiptPacket,receiptScan,receiptSimulation} from "../src/presaleWire.js";
 import { jupiterPacket } from "../src/routeRelay.js";
 import { V2_ENABLED, V2_PROGRAM, v2AccountScan, v2PageCall, v2Frame, v2LaunchPacket, v2AtomicLaunch, v2LaunchV1, v2HookPacket, v2Simulation } from "../src/v2deployment.js";
 export { readV2ForTools };
@@ -182,20 +183,21 @@ export default async function handler(req, res) {
   const body = req.body;
   if (!body || Array.isArray(body) || typeof body.method !== "string") return refuse(res, null, "one JSON-RPC request at a time");
   const { method, params = [], id } = body;
-  if (method === "getGenesisHash" && (!Array.isArray(params) || params.length !== 0)) return refuse(res, id, "Genesis check takes no parameters");
+  if (!Array.isArray(params)) return refuse(res, id, "expected an array of parameters");
+  if (method === "getGenesisHash" && params.length !== 0) return refuse(res, id, "Genesis check takes no parameters");
   if (!ALLOWED.has(method)) return refuse(res, id, `${method} is not passed on here`);
   const ip = clientIp(req);
   if (tooMany(ip, method === "sendTransaction" || method === "simulateTransaction")) return res.status(429).json({ jsonrpc: "2.0", id, error: { code: -32005, message: "too many requests: wait a minute" } });
-  if (method === "simulateTransaction" && !v2Simulation(params,createHash) && !await routedSwap(params,true)) {
-    return refuse(res, id, "only approved launch and swap packets can be simulated");
+  if (method === "simulateTransaction" && !v2Simulation(params,createHash) && !receiptSimulation(params) && !await routedSwap(params,true)) {
+    return refuse(res, id, "only approved launch, receipt and swap packets can be simulated");
   }
   if (method === "sendTransaction") {
-    if (!(params[1]?.encoding === "base64" && (pageTransaction(params[0]) || await routedSwap(params,false))))
+    if (!(params[1]?.encoding === "base64" && (pageTransaction(params[0]) || receiptPacket(params[0]) || await routedSwap(params,false))))
       return refuse(res, id, "only the page's own transactions are sent from here");
     params[1] = { encoding: "base64", skipPreflight: false, preflightCommitment: "confirmed", maxRetries: Math.min(5, Number(params[1].maxRetries) || 0) };
   }
   if (method === "getProgramAccounts" &&
-      (params[0] === V2_PROGRAM ? !v2AccountScan(params) : params[0] !== PROGRAM && !walletStakes(params))) return refuse(res, id, "only this program's accounts, or one wallet's stake accounts, are listed here");
+      (params[0] === V2_PROGRAM ? !v2AccountScan(params) : params[0] !== PROGRAM && !walletStakes(params) && !receiptScan(params))) return refuse(res, id, "only pool accounts or wallet-filtered stake and presale accounts can be listed");
   if (method === "getMultipleAccounts" && !(Array.isArray(params[0]) && params[0].length <= 100)) return refuse(res, id, "at most 100 accounts at a time");
   if (method === "getSignatureStatuses" && !(Array.isArray(params[0]) && params[0].length <= 50)) return refuse(res, id, "at most 50 signatures at a time");
   try {
