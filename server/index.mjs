@@ -1,3 +1,4 @@
+import { createV2Index } from "./v2index.mjs";
 // Lean AMM's backend: what the market page asks a server for, so that a visitor's browser does as little
 // as possible and never holds an RPC key.
 //
@@ -597,6 +598,13 @@ function slot(table, ip, res, most, each) {
 
 // a request's headers and body must arrive within 30 s (checked every 5 s), and a connection that makes no
 // progress for 75 s (an answer nobody reads) is closed
+const v2Index = createV2Index({ upstream, prices:mints => tokenInfo(mints, false),
+  enabled:process.env.AMM_HISTORY_DISABLED === "1" ? false : undefined });
+if (v2Index) {
+  void v2Index.refresh();
+  setInterval(() => { void v2Index.refresh(); }, 60000).unref();
+}
+
 const server = http.createServer({ requestTimeout: 30000, connectionsCheckingInterval: 5000 }, async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") return send(res, 204, "");
@@ -607,6 +615,11 @@ const server = http.createServer({ requestTimeout: 30000, connectionsCheckingInt
     let url;
     try { url = new URL(req.url, "http://x"); } catch { return send(res, 400, { error: "bad request" }); }
     if (url.pathname === "/health") return send(res, 200, { ok: true, program: PROGRAM, upstream: UPSTREAM.includes("helius") ? "helius" : "public", indexedThrough: Math.floor(indexedAt / 1000), transactions: seen.size });
+    if (v2Index && url.pathname.startsWith("/v2/") && req.method === "GET") {
+      if (tooMany(ip, false)) return send(res, 429, { error:"too many requests" });
+      const { status, body } = v2Index.get(url);
+      return send(res, status, body, "application/json", status === 200 ? "public, max-age=10" : "no-store");
+    }
     if (url.pathname === "/pools" && req.method === "GET") return send(res, 200, await poolsBody(), "application/json", "public, max-age=5");
     if (url.pathname === "/tokens" && req.method === "GET") {
       if (tooMany(ip, false)) return send(res, 429, { error: "too many requests" });
@@ -714,5 +727,4 @@ server.timeout = 75000;
 server.on("clientError", (_e, socket) => { if (socket.writable) socket.end("HTTP/1.1 400 Bad Request\r\n\r\n", () => socket.destroy()); else socket.destroy(); });
 process.on("unhandledRejection", (e) => console.log("unhandled:", e?.stack || e));
 // (the RPC node by its host alone: its URL can hold a key)
-const upstreamHost = (() => { try { return new URL(UPSTREAM).host; } catch { return "(not a URL)"; } })();
-server.listen(PORT, () => console.log(`lean-amm backend on :${PORT}, upstream ${upstreamHost}`));
+server.listen(PORT, () => console.log("Lean AMM backend listening"));
