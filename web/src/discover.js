@@ -1,7 +1,7 @@
 // Public mainnet discovery. No wallet reads or signatures. Cross-links are
 // keyed only by addresses. A symbol, a name and a program ID are different.
 import * as tokens from "./tokens.js";
-import { openingValue, warmLaunchPrices } from "./launchValuation.js";
+import { openingValue, warmLaunchPrices, launchTerms } from "./launchValuation.js";
 import { icon, guardIcons } from "./picker.js";
 import { V2_PROGRAM } from "./v2deployment.js";
 
@@ -68,7 +68,8 @@ function sale(s) {
   return {id:s.presale,mint:s.mint,creator:s.launcher,program:address(s.program)?s.program:null,
     name:clean(s.name,72)||clean(s.symbol,16)||short(s.mint),symbol:clean(s.symbol,16),
     start,end,upcoming:s.phase==="notice",filled:s.phase==="filled",full:s.full,raised:+s.raised,maximum:+s.maximum,currency:s.currency,
-    starting_fdv:s.starting_fdv,stats:valid?stats:null};
+    starting_fdv:s.starting_fdv,opening_pool_fdv:s.opening_pool_fdv,token_supply:s.token_supply,
+    virtual_curve:s.virtual_curve===true,custom_token:s.custom_token===true,features:launchTerms(s),stats:valid?stats:null};
 }
 
 function bounty(b) {
@@ -256,6 +257,8 @@ function saleRow(s,index) {
       <span>${numberFmt.format(s.raised)} / ${numberFmt.format(s.maximum)} ${s.currency}</span></div>
     <progress aria-label="Fair Launch funding toward hard cap" value="${percent}" max="100"></progress>
     <div class="dc-line dc-details dc-opening" title="${esc(opening?.title||"Opening valuation unavailable")}"><span>Starting cap · full supply</span><b>${esc(opening?.text||"—")}</b></div>
+    ${opening?.price ? `<div class="dc-details"><span>Pool opens at ≈ ${esc(opening.price)}</span></div>` : ""}
+    ${s.features.length ? `<div class="dc-details"><span>${esc(s.features.join(" · "))}</span></div>` : ""}
     <div class="dc-sale-bottom"><a class="dc-related" href="${historyLink(s.creator)}" title="${s.creator}">Creator ${short(s.creator)} ↗</a>
       ${stats?`<span>${stats.launched} launched · ${stats.total} announced</span>`:""}</div>
     ${s.program?`<div class="dc-association"><span>Launch program</span>${evidence(s,index)}</div>`:""}

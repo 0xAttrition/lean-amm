@@ -60,6 +60,16 @@ test("mainnet and vault boundaries, failed scans and malformed rows",()=>{
   assert.equal(bad.rows.length,0);
 });
 
+test("Discover preserves the opening pool projection and wallet rules",()=>{
+  const custom={...sale,custom_token:true,virtual_curve:true,wallet_cap_bps:200,wallet_cap:"1.25",
+    opening_pool_fdv:{soft:50,hard:250,current:null},token_supply:"1000000"};
+  const [row]=readDiscoverFeed("sales",{cluster,presales:[custom],unreadable:0}).rows;
+  assert.deepEqual(row.opening_pool_fdv,custom.opening_pool_fdv);
+  assert.equal(row.token_supply,custom.token_supply);
+  assert.equal(row.features[0],"Custom token controls");
+  assert.match(row.features.at(-1),/2% per wallet/);
+});
+
 test("only counted statements, accepted proof receipts and separate build warnings",()=>{
   const p=index.byProgram.get(amm);
   assert.equal(p.scope,"6 model");

@@ -25,20 +25,25 @@ export function presale(account,program,sale,time) {
   const release=releases.get(String(program));
   const d=data(account,program,744,0x3148434e55414c4cn);
   const [authority,bump]=saleAuthority(sale,program);
-  const limit=BigInt(d.readUInt32LE(356))+(BigInt(d.readUInt32LE(372))<<32n);
+  const stored=BigInt(d.readUInt32LE(356))+(BigInt(d.readUInt32LE(372))<<32n);
   const usdc=d[9]===1;
   const quoteVault=usdc?ownToken(authority,USDC,spl):null;
   check(!usdc||release?.scheduled&&pk(d,80).equals(quoteVault));
-  check(release&&release.venue===d[10]&&release.capped===!!limit&&bump===d[8]&&d[9]<=1&&
+  check(release&&release.venue===d[10]&&release.capped===!!stored&&bump===d[8]&&d[9]<=1&&
         [1,2,3].includes(d[11])&&d[13]===(usdc?6:9)&&d[12]<=18&&d[600]<=1);
   const start=word(d,184),end=word(d,192),deadline=word(d,200),soft=word(d,208),hard=word(d,216);
   const sold=word(d,224),raised=word(d,256),used=word(d,272);
   check(end>start&&deadline>=end&&hard>=soft&&soft>0n&&sold>0n);
+  const capBps=release.creator ? d.readUInt16LE(14) : 0;
+  if(capBps) check(capBps<=10000 && stored>0n && stored===soft*BigInt(capBps)/10000n);
+  const limit=capBps ? (raised>soft?raised:soft)*BigInt(capBps)/10000n : stored;
+  const customToken=release.creator && d[465]===1;
+  if(release.creator) check(d[465]<=1 && d[464]<=2 && (d[464]!==2 || customToken));
   if(d[11]===2)check(raised>=soft&&used===(raised>hard?hard:raised));
   const phase=d[11]===2?"claim":d[11]===3?"cancelled":time<start?"upcoming":
     time<end&&!(d[600]&&raised>=hard)?"open":time<end&&release.scheduled?"filled":(time>=end&&raised<soft)||time>=deadline?"refund":"finalize";
   return {sale,program,authority,owner:pk(d,112),mint:pk(d,16),vault:pk(d,48),decimals:d[12],
-    phase,limit,sold,raised,used,usdc,quoteVault};
+    phase,limit,capBps,customToken,sold,raised,used,usdc,quoteVault};
 }
 export async function position(account,receipt,row,owner) {
   const {amount,sale}=contribution(account,row.program,owner);
@@ -109,6 +114,9 @@ export async function payment(c,owner,r,current) {
   const fresh=await position(a,receipt,presale(s,program,sale,now(time)),owner);
   check(current()&&fresh.mint.equals(mint)&&fresh.vault.equals(vault)&&fresh.phase===r.phase&&fresh.usdc===r.usdc&&fresh.amount===r.amount&&
     fresh.tokens===r.tokens&&fresh.back===r.back&&fresh.decimals===r.decimals);
+  // Custom mints may require hook accounts and deduct a transfer tax.
+  // Their full launch page checks both before asking the wallet to sign.
+  if(fresh.customToken && fresh.phase==="claim") throw Error("Review token controls and claim from the Fair Launch page.");
   const kind=r.phase==="claim"?"claim":"refund",token=ma?.owner;
   let create=false;
   if(kind==="claim"){

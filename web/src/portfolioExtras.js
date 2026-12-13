@@ -97,10 +97,13 @@ async function saleList(ctx) {
     const tokensLabel=()=>{title.textContent=(r.receipt?"":"Created · ")+clean(tokens.label(r.mint))};
     labels.push(tokensLabel);tokensLabel();
     const quote=value=>amount(value,r.usdc?6:9)+(r.usdc?" USDC":" SOL");
-    const memo=r.receipt?quote(r.amount)+" contributed":quote(r.raised)+" raised";
+    const memo=(r.receipt?quote(r.amount)+" contributed":quote(r.raised)+" raised") +
+      (r.capBps?" · "+r.capBps/100+"% wallet limit · "+quote(r.limit)+" now":"")+
+      (r.customToken?" · Custom token controls":"");
     const destination=link(sale,ready(r)?"Review ↗":"View ↗");
     if(!ready(r))return line(title,memo+" · "+stages[r.phase],destination);
     const claim=r.phase==="claim";
+    if(claim && r.customToken) return line(title,"Custom token · review transfer rules before claiming",link(sale,"Review claim ↗"));
     const action=claim?"Claim":"Refund";
     const details=claim?amount(r.tokens,r.decimals)+" tokens"+(r.back?" + "+quote(r.back):""):quote(r.back);
     const button=el("button","pf-action pf-collect",action);

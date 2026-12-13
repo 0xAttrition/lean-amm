@@ -1,7 +1,7 @@
 // Read-only valuation tests with a fixed exchange rate and no network.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { openingValue, poolValue, usdRate, warmLaunchPrices } from "../src/launchValuation.js";
+import { launchTerms, openingValue, poolValue, usdRate, warmLaunchPrices } from "../src/launchValuation.js";
 import { SOL, TRUSTED } from "../src/dayPrices.js";
 import { launchCurve } from "../src/v2curve.js";
 const mint = ticker=>Object.keys(TRUSTED).find(m=>TRUSTED[m]===ticker);
@@ -21,6 +21,21 @@ test("Fair Launch uses the projected allocation or range, independent of contrib
   for (const f of [null,{}, {soft:5,hard:3},{soft:1,hard:Infinity},{soft:"1",hard:2},
       {soft:2,hard:5,current:1},{soft:2,hard:5,current:6},{soft:2,hard:5,current:NaN}])
     assert.equal(view({...sale,starting_fdv:f}),null);
+});
+
+test("Creator pool valuation uses effective reserves, not the sale price",()=>{
+  const x={...sale,virtual_curve:true,custom_token:true,mint_mode:"retain",token_supply:"1000000",
+    wallet_cap:"3.141592653",wallet_cap_bps:200,adjustable:true,trade_fee_ppb:3000000,variable_fee:true};
+  assert.equal(openingValue(x,sample,now),null);
+  const f={soft:120,hard:300,current:205};
+  const v=openingValue({...x,opening_pool_fdv:f},sample,now);
+  assert.equal(v.text,"≈ $20.5K");
+  assert.equal(v.price,"0.000205 SOL per token");
+  assert.match(v.title,/virtual reserves/);
+  assert.deepEqual(launchTerms(x),["Mint authority retained","Virtual reserves","Adjustable pool",
+    "0.3% starting base fee","2% per wallet · 3.141592653 SOL now"]);
+  assert.deepEqual(launchTerms({wallet_cap:"invalid",wallet_cap_bps:200}),[]);
+  assert.deepEqual(launchTerms({currency:"USDC",wallet_cap:"1.25"}),["1.25 USDC per wallet"]);
 });
 
 test("References require the actual mint, matching decimals and fresh positive dollars",()=>{

@@ -1,4 +1,4 @@
-import { openingValue, warmLaunchPrices } from "./launchValuation.js";
+import { openingValue, warmLaunchPrices, launchTerms } from "./launchValuation.js";
 import { short } from "./tokens.js";
 
 const client = globalThis.document?.documentElement?.hasAttribute("data-client");
@@ -31,6 +31,8 @@ function row(sale) {
   const creator = element("small", `Creator ${short(launcher)}`);
   creator.title = launcher;
   token.append(label, creator);
+  const terms=launchTerms(sale);
+  if(terms.length) token.append(element("small",terms.join(" · ")));
   stage.append(element("em", open ? (full ? "Full" : "Live") : "Upcoming"),
     element("small", `${filled ? "Launch from" : open ? "Closes" : "Opens"} ${date.format(when)}`));
   const meter = element("progress");
@@ -40,14 +42,17 @@ function row(sale) {
   progress.append(element("small", `${number.format(raised)} / ${number.format(maximum)} ${currency} raised`), meter);
   const valuation = element("span");
   valuation.className = "lc-opening";
-  valuation.append(element("small", "Starting cap · full supply"), element("b"));
+  const valueText=element("b"), price=element("small");
+  valuation.append(element("small", "Starting cap · full supply"), valueText, price);
   const arrow = element("span", client ? "→" : "↗");
   arrow.setAttribute("aria-hidden", "true");
   link.append(token, stage, progress, valuation, arrow);
   function updateValue() {
     const value = openingValue(sale);
     valuation.title = value?.title ?? "Opening valuation unavailable";
-    valuation.lastChild.textContent = value?.text ?? "—";
+    valueText.textContent = value?.text ?? "—";
+    price.textContent = value?.price || "";
+    price.hidden = !price.textContent;
   }
   updateValue();
   return { link, updateValue };

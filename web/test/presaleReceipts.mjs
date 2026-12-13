@@ -33,8 +33,9 @@ async function fixture(address,state=2) {
 }
 
 test("only fixed mainnet programs and wallet account filters",()=>{
-  assert.equal(releases.size,14);
-  assert.equal([...releases.values()].filter(r=>r.venue===4&&r.scheduled).length,2);
+  assert.equal(releases.size,16);
+  assert.equal([...releases.values()].filter(r=>r.venue===4&&r.scheduled).length,4);
+  assert.equal([...releases.values()].filter(r=>r.creator).length,2);
   for(const address of releases.keys()){
     const params=[address,{encoding:"base64",commitment:"finalized",filters:[{dataSize:80},{memcmp:{offset:40,bytes:String(owner),encoding:"base58"}}]}];
     assert(receiptScan(params));assert(!receiptScan([String(key(2)),params[1]]));
@@ -82,6 +83,25 @@ test("claim and refund amounts use integer floors and a wallet-bound receipt",as
     la.data[9]=1;assert.throws(()=>presale(la,program,sale,now));
   }
 });
+test("creator receipts use the current wallet allowance and identify custom mints",async()=>{
+  const address=[...releases].find(([,r])=>r.creator&&r.capped)[0];
+  const {la,rc,id,program}=await fixture(address);
+  la.data.writeUInt16LE(2000,14);
+  la.data.writeUInt32LE(2,356);
+  la.data[464]=2;
+  la.data[465]=1;
+  const read=()=>presale(la,program,sale,now);
+  const row=await position(rc,id,read(),owner);
+  assert.equal(row.limit,10n);
+  assert.equal(row.capBps,2000);
+  assert(row.customToken);
+  la.data[465]=0;
+  assert.throws(read);
+  la.data[465]=1;
+  la.data.writeUInt32LE(1,356);
+  assert.throws(read);
+});
+
 test("a wallet read preserves partial results without mixing sales and receipts",async()=>{
   const address=Array.from(releases.keys())[3], {la,rc,id,program}=await fixture(address);
   const c={getGenesisHash:()=>genesis,getAccountInfo:()=>clock,getMultipleAccountsInfo:()=>[la],
@@ -93,7 +113,7 @@ test("a wallet read preserves partial results without mixing sales and receipts"
 test("only a frozen, byte-identical release can simulate a receipt, with no signing", {skip:!process.env.LEAN_LAUNCH_BUILDS},async()=>{
   for(const [address,pin] of releases)for(const state of [1,2])for(const usdc of pin.scheduled?[false,true]:[false]){
     const {program,la,rc,id,auth}=await fixture(address,state);
-    const filename="lean_launch_"+["","amm","cpmm","damm","amm_v2"][pin.venue]+(pin.scheduled&&pin.venue!==4?"_scheduled":"")+(pin.capped?"_capped":"")+".so";
+    const filename="lean_launch_"+(pin.creator?"creator":["","amm","cpmm","damm","amm_v2"][pin.venue])+(pin.scheduled&&pin.venue!==4?"_scheduled":"")+(pin.capped?"_capped":"")+".so";
     const image=readFileSync(process.env.LEAN_LAUNCH_BUILDS+"/"+filename);
     const loader=new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");
     const p=account(loader,Buffer.alloc(36),true),d=account(loader,Buffer.alloc(45+2*pin.size));

@@ -50,10 +50,30 @@ export function usdRate(mint,dec,stakeRate=null,data=snapshot,now=Date.now()) {
   return positive(usd)?{usd,asOf:timestamp(data.observed),via}:null;
 }
 
-// The sale index computes values from the allocation table and the pool's
-// opening ratio. Raised amount, maximum and circulating supply are not FDV.
+const quantity=value=>typeof value==="string" && /^\d{1,22}(?:\.\d{1,20})?$/.test(value) && positive(Number(value));
+
+// Restrict feed additions to public labels and amounts only. Never pass
+// program IDs, authorities or instructions to the receipt builder.
+export function launchTerms(s) {
+  const wallet=quantity(s.wallet_cap) ? s.wallet_cap : null;
+  const bps=Number.isInteger(s.wallet_cap_bps)&&s.wallet_cap_bps>0&&s.wallet_cap_bps<=10000?s.wallet_cap_bps:0;
+  const rate=Number.isInteger(s.trade_fee_ppb)&&s.trade_fee_ppb>=500000&&s.trade_fee_ppb<=890000000?s.trade_fee_ppb:0;
+  const features=[];
+  if(s.custom_token===true)features.push(s.mint_mode==="retain"?"Mint authority retained":"Custom token controls");
+  if(s.virtual_curve===true)features.push("Virtual reserves");
+  if(s.adjustable===true)features.push("Adjustable pool");
+  if(rate)features.push(rate/10000000+(s.variable_fee===true?"% starting base fee":"% swap fee"));
+  if(wallet&&["SOL","USDC"].includes(s.currency))
+    features.push((bps?bps/100+"% per wallet · ":"")+wallet+" "+s.currency+(bps?" now":" per wallet"));
+  return features;
+}
+
+// A pool with virtual reserves or a taxed deposit can open at a different
+// price to the sale. Never substitute the sale FDV for a missing pool quote.
 export function openingValue(sale,data=snapshot,now=Date.now()) {
-  const {starting_fdv:f,currency}=sale;
+  const {currency}=sale;
+  const separate=sale.virtual_curve===true||sale.custom_token===true;
+  const f=sale.opening_pool_fdv??(separate?null:sale.starting_fdv);
   if (!f || !["SOL","USDC"].includes(currency) || !positive(f.soft) || !positive(f.hard) ||
       f.soft>f.hard || (f.current!=null && (!positive(f.current) || f.current<f.soft || f.current>f.hard))) return null;
   const ref=usdRate(mintByName[currency],decimals[currency],null,data,now);
@@ -64,8 +84,16 @@ export function openingValue(sale,data=snapshot,now=Date.now()) {
   const range=first===last?first:first+"–"+last;
   const basis=f.current!=null?"At currently accepted contributions.":"Soft to hard cap.";
   const source=ref?"Jupiter at "+ref.asOf+" · 1 "+currency+" ≈ $"+precise.format(rate)+".":"USD quote unavailable.";
-  return {text:"≈ "+range+suffix,
-    title:"Opening pool price × full supply (FDV). "+basis+" "+source};
+  const supply=quantity(sale.token_supply)?Number(sale.token_supply):null;
+  let price;
+  if (supply && sale.opening_pool_fdv) {
+    const quote=n=>Number((n/supply).toPrecision(5)).toString();
+    const a=quote(f.current??f.soft), b=quote(f.current??f.hard);
+    price=(a===b?a:a+"–"+b)+" "+currency+" per token";
+  }
+  return {text:"≈ "+range+suffix, price,
+    title:"Opening pool price × full supply (FDV). "+basis+" "+
+      (separate?"Includes virtual reserves and current transfer taxes where applicable. The sale price can differ. ":"")+source};
 }
 
 // Value the effective reserves directly, preserving the fraction of a quote
