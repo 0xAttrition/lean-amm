@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { snapshot } from "../../web/test/v2-fixture.mjs";
 import { createV2Index, V2_HISTORY_ENABLED } from "../v2index.mjs";
+import { createTokenCache } from "../tokenCache.mjs";
 import { decode, encode, TOKEN, TOKEN_2022 } from "../v2state.mjs";
 import { V2_ENABLED, V2_PROGRAM, V2_GENESIS, V2_BUILD_SIZE, V2_UPGRADE_AUTHORITY, V2_BUILD_SHA256,
   POSITION_MAGIC, POOL_MAGIC } from "../v2deployment.mjs";
@@ -281,6 +282,40 @@ const noPrices = await ready({prices:async()=>{ throw Error("hidden pricing body
 assert.equal(noPrices.read("/v2/pools").pools[0].tvlUsd,null);
 const unverified = await ready({prices:async()=>({...priceMap,[mintB]:{...priceMap[mintB],verified:false}})});
 assert.equal(unverified.read("/v2/pools").pools[0].tvlUsd,null);
+
+// Updating finalized state during a pricing outage must not renew an old USD value.
+for (const outage of ["omitted", "failed"]) {
+  let time = 1000000, mode = "ok", calls = 0;
+  const quote = mint => ({mint, name:"token "+mint, ...priceMap[mint]});
+  const { tokenInfo, remember } = createTokenCache(async mints => {
+    calls++;
+    if (mode === "failed") throw Error("hidden pricing body");
+    return mints.filter(m => mode !== "omitted" || m !== mintB).map(quote);
+  }, () => time);
+  const cached = await ready({prices:mints => tokenInfo(mints,false)});
+  const tvl = () => cached.read("/v2/pools").pools[0].tvlUsd;
+  assert.equal(tvl(),p.tvlUsd);
+  mode = outage;
+  time += 59999;
+  await cached.index.refresh();
+  assert.equal(tvl(),p.tvlUsd);
+  assert.equal(calls,1);
+  time++;
+  await cached.index.refresh();
+  assert.equal(calls,2);
+  assert.equal(tvl(),null);
+  const info = await tokenInfo([mintA,mintB]);
+  assert.equal(info[mintB].name,quote(mintB).name);
+  assert.equal(info[mintB].usd,null);
+  assert.equal(info[mintA].usd,mode === "omitted" ? 2 : null);
+  if (mode === "omitted") {
+    assert.equal(calls,2);
+    remember(quote(mintB)); // A subsequent token search returned the mint.
+  }
+  mode = "ok";
+  await cached.index.refresh();
+  assert.equal(tvl(),p.tvlUsd);
+}
 
 // No invented fills for ambiguous or unavailable history.
 for (const alter of [

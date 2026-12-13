@@ -1,4 +1,5 @@
 import { createV2Index } from "./v2index.mjs";
+import { createTokenCache } from "./tokenCache.mjs";
 // Lean AMM's backend: what the market page asks a server for, so that a visitor's browser does as little
 // as possible and never holds an RPC key.
 //
@@ -193,12 +194,6 @@ async function rpc(req, body, ip) {
 
 // ------------------------------------------------------------------ tokens (Jupiter), cached
 
-const tokenCache = new Map(); // mint → { info, at }, at most 20,000 (the oldest go first)
-const remember = (m, entry) => {
-  tokenCache.delete(m);
-  tokenCache.set(m, entry);
-  if (tokenCache.size > 20000) tokenCache.delete(tokenCache.keys().next().value);
-};
 /** A base58 string that is 32 bytes: a key. */
 const isKey = (s) => typeof s === "string" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s) && encode58(decode58(s)) === s && decode58(s).length === 32;
 const searchCache = new Map(); // query → { list, at }
@@ -220,32 +215,21 @@ const fromJupiter = (t) => ({
   organic: t.organicScoreLabel || "",
 });
 
-/** What Jupiter knows of these mints, at most a minute old (unlisted ones: null, asked again after 10 min). */
-async function tokenInfo(mints, visitor = true) {
-  const now = Date.now();
-  const want = [...new Set(mints)].filter((m) => { const c = tokenCache.get(m); return !c || now - c.at > (c.info ? 60000 : 600000); });
-  for (let i = 0; i < want.length; i += 100) {
-    const part = want.slice(i, i + 100);
-    try {
-      const found = await jup(`/tokens/v2/search?query=${part.join(",")}`, visitor);
-      for (const t of found) if (part.includes(t.id)) remember(t.id, { info: fromJupiter(t), at: now });
-      for (const m of part) if (!found.some((t) => t.id === m)) remember(m, { info: tokenCache.get(m)?.info || null, at: now });
-    } catch (e) { if (e.visitor) throw e; /* (over the budget: 503, and the page asks Jupiter itself) stale names are better than none */ }
-  }
-  return Object.fromEntries(mints.map((m) => [m, tokenCache.get(m)?.info || null]));
-}
+const { remember, tokenInfo } = createTokenCache(async (part, visitor) =>
+  (await jup(`/tokens/v2/search?query=${part.join(",")}`, visitor)).map(fromJupiter));
 
 async function search(q) {
   q = String(q || "").trim().slice(0, 100);
   if (!q) return [];
   const c = searchCache.get(q);
   if (c && Date.now() - c.at < 60000) return c.list;
+  const at = Date.now();
   const list = (await jup(`/tokens/v2/search?query=${encodeURIComponent(q)}`)).map(fromJupiter)
     .sort((a, b) => Number(b.trusted) - Number(a.trusted) || Number(b.verified) - Number(a.verified) || b.liquidity - a.liquidity)
     .slice(0, 50);
-  for (const t of list) remember(t.mint, { info: t, at: Date.now() });
+  for (const t of list) remember(t, at);
   if (searchCache.size > 2000) searchCache.clear();
-  searchCache.set(q, { list, at: Date.now() });
+  searchCache.set(q, { list, at });
   return list;
 }
 
