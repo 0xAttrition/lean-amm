@@ -157,7 +157,10 @@ function summarize(pair, feed, chart) {
   const { rows, trades, through, from, complete } = localWindow(pair, feed);
   const start = through - DAY;
   if (!timestamp(through) || through < Date.now()/1000 - 300) return;
-  const day = trades.filter(x => x.time >= start && x.time <= through);
+  // The v2 volume endpoint covers [start, through). The last finalized
+  // second can still gain another block before the next index refresh.
+  const day = trades.filter(x => x.time >= start &&
+    (pair.version === "v2" ? x.time < through : x.time <= through));
   const covered = complete && (from <= start || (pair.createdAt && from <= pair.createdAt));
   if (covered) pair.trades = day.length;
   if ((covered || day.length) && pair.quoteUsd) {

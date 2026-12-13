@@ -142,6 +142,12 @@ assert.equal((await limited.history(partial,300)).partial,true);
 assert.equal(fallback.capKind,"supply");
 assert.equal(fallback.price,4);
 assert.equal((await limited.history(fallback,300)).partial,true);
+const boundary = fixture({activity:{...activity,trades:[
+  {...swap,t:time}, {...swap,t:time-86400}, {...swap,t:time-86401},
+]}});
+const [,endpoints] = await boundary.discover([old,modern]);
+assert.equal(endpoints.trades,1);
+assert.equal(endpoints.volume,50);
 const bad = fixture({ activity:{ ...activity, trades:[{ ...swap, vi:String(key(20)) }] },
   oldFeed:null, chart:null, ohlcv:null, external:null });
 const [,mismatch] = await bad.discover([old,modern]);
