@@ -66,6 +66,29 @@ ${footer}<script type="module" src="guide.js"></script>
 `;
 }
 
+
+// Keep the self-contained AMM and its public API aliases intact. The main
+// domain reuses the same pages with site-local navigation and shared assets.
+function clientLinks(html) {
+  return html
+    .replaceAll('id="presalePath" href="https://launch.leanclient.app/"','id="presalePath" href="/presales/new"')
+    .replaceAll('href="https://launch.leanclient.app/agents"', 'href="/agents/presales"')
+    .replaceAll('href="https://proofs.leanclient.app/agents"', 'href="/agents/proofs"')
+    .replaceAll('href="https://launch.leanclient.app/"','href="/presales"')
+    .replaceAll('href="https://launch.leanclient.app/', 'href="/presales/')
+    .replaceAll('href="https://proofs.leanclient.app/"','href="/proofs"')
+    .replaceAll('href="https://proofs.leanclient.app/','href="/')
+    .replace('href="https://amm.leanclient.app/docs">Docs</a>', 'href="/docs">Docs</a>')
+    .replaceAll('href="https://amm.leanclient.app/docs','href="/docs/amm')
+    .replaceAll('href="https://amm.leanclient.app/','href="/')
+    .replaceAll('href="https://leanclient.app/','href="/')
+    .replaceAll('>Presales ↗</a>','>Presales</a>')
+    .replaceAll('>Program proofs ↗</a>', '>Program proofs</a>')
+    .replaceAll('>Proofs ↗</a>', '>Proofs</a>')
+    .replaceAll('Plan a presale ↗','Create a presale →')
+    .replace('href="/presales">Presales</a>', 'href="/presales">Presales</a>\n      <a href="/proofs">Proofs</a>');
+}
+
 // Keep the output allowlisted. The Lean Client stake entry serves assets under /s/.
 await rm("dist", { recursive:true, force:true });
 await mkdir("dist/s", { recursive:true });
@@ -88,6 +111,17 @@ const front = stake.replace('href="https://amm.leanclient.app/docs" data-view="d
   .replace('<title>Swap · Lean AMM</title>', '<title>Lean Client · Swap on Solana</title>')
   .replace('property="og:title" content="Lean AMM"', 'property="og:title" content="Lean Client · Swap on Solana"')
   .replaceAll('href="https://leanclient.app/', 'href="/');
-await writeFile("dist/front.html", front);
-for (const page of ["docs", "agents"]) await writeFile(`dist/${page}.html`, await guide(page));
+await writeFile("dist/front.html", clientLinks(front));
+for (const page of ["docs", "agents"]) {
+  const originalPage=await guide(page);
+  await writeFile(`dist/${page}.html`,originalPage);
+  let client=originalPage.replace('>Lean AMM</span>', '>Lean Client</span>')
+    .replace('aria-label="Lean AMM home"', 'aria-label="Lean Client home"')
+    .replaceAll('href="/docs#','href="/docs/amm#')
+    .replace('href="/docs">Read the AMM guide','href="/docs/amm">Read the AMM guide')
+    .replace('<html lang="en"', '<html data-client="true" lang="en"');
+  for(const f of [...shared,"agents.css","guide.css","guide.js"]) client=client.replaceAll('="'+f+'"','="/s/'+f+'"');
+  await writeFile(`dist/client-${page}.html`,clientLinks(client));
+}
 await bundle("src/guide.js", "dist/guide.js");
+for (const f of ["guide.js","guide.css","agents.css"]) await copyFile(join("dist",f),join("dist","s",f));

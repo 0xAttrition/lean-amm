@@ -64,7 +64,7 @@ try {
  await context.grantPermissions(["clipboard-read","clipboard-write"],{origin:base});
  await context.route("**/*",async route=>{
    const req=route.request(),url=new URL(req.url());
-   if(url.href===launchOrigin+"/presales.json" && req.method()==="GET")
+   if([launchOrigin+"/presales.json",base+"/presales.json"].includes(url.href) && req.method()==="GET")
      return route.fulfill({status:preview?200:503,headers:{"Access-Control-Allow-Origin":base},json:preview||{}});
    if(url.href==="https://proofs.leanclient.app/api/proof-activity" && req.method()==="GET")
      return route.fulfill({headers:{"Access-Control-Allow-Origin":base},json:{
@@ -220,7 +220,9 @@ try {
    await visible(selector);
    assert.equal(await page.getAttribute(selector,"href"),"/agents");
  }
- assert.equal(await page.getByRole("link",{name:"Presales ↗",exact:true}).first().getAttribute("href"),launchOrigin+"/");
+ assert.equal(await page.locator('.lc-more a[href="/presales"]').count(),1);
+ assert.equal(await page.locator('.lc-more a[href="/proofs"]').count(),1);
+ assert.equal(await page.locator("#presalePath").getAttribute("href"),"/presales/new");
  await page.keyboard.press("Escape");
  assert.equal(await page.locator(".lc-more[open]").count(),0);
  await visible(".tabs [data-view=portfolio]");
@@ -230,7 +232,7 @@ try {
  };
  await openPreview();
  assert.equal(await page.locator("#lcSales a").count(),2);
- assert.equal(await page.locator("#lcSales a").first().getAttribute("href"),launchOrigin+"/"+sampleSale.presale);
+ assert.equal(await page.locator("#lcSales a").first().getAttribute("href"),"/presales/"+sampleSale.presale);
  assert.equal(await page.locator("#lcSales b").first().textContent(),sampleSale.name);
  assert.equal(await page.locator("#lcSales i").count(),0);
  assert.equal(await page.locator("#lcSales small").first().getAttribute("title"),sampleSale.launcher);

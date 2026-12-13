@@ -21,7 +21,7 @@ const esc=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const clean=s=>typeof s==="string"?s.normalize("NFKC").replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu,"").trim().slice(0,100):"";
 const short=x=>tokens.short(String(x));
 const dataLink=x=>"https://explorer.solana.com/address/"+x;
-const directory="https://proofs.leanclient.app";
+const directory=globalThis.document?.documentElement?.hasAttribute("data-client")?"":"https://proofs.leanclient.app";
 const link=(href,text)=>`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(text)} ↗</a>`;
 const address=(x,label="")=>`<span class="vc-address">${esc(label)} ${link(dataLink(x),x)}</span>`;
 const proof=(id,label)=>link(directory+"/amm-v2?property="+id,label);

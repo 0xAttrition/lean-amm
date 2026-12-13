@@ -1,6 +1,7 @@
 import { short } from "./tokens.js";
 
-const origin = "https://launch.leanclient.app";
+const client = globalThis.document?.documentElement?.hasAttribute("data-client");
+const origin = client ? "/presales" : "https://launch.leanclient.app";
 const key = value => typeof value === "string" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value);
 const number = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 6 });
 const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -36,7 +37,7 @@ function row(sale) {
   meter.value = Math.min(Number(raised), meter.max);
   meter.setAttribute("aria-label", "Progress toward hard cap");
   progress.append(element("small", `${number.format(raised)} / ${number.format(maximum)} ${currency} raised`), meter);
-  const arrow = element("span", "↗");
+  const arrow = element("span", client ? "→" : "↗");
   arrow.setAttribute("aria-hidden", "true");
   link.append(token, stage, progress, arrow);
   return link;
@@ -56,7 +57,7 @@ export function bindPresales() {
     if (wait > 0) { timer = setTimeout(update, wait); return; }
     busy = true;
     try {
-      const response = await fetch(origin + "/presales.json", {
+      const response = await fetch((client ? "" : origin) + "/presales.json", {
         credentials: "omit", redirect: "error", signal: AbortSignal.timeout(12000)
       });
       if (!response.ok) throw Error();

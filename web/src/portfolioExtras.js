@@ -1,7 +1,8 @@
 import * as tokens from "./tokens.js";
 import {readPresales,payment} from "./presaleReceipts.js";
 
-const launches="https://launch.leanclient.app", proofs="https://proofs.leanclient.app";
+const client = globalThis.document?.documentElement?.hasAttribute("data-client");
+const launches=client?"/presales":"https://launch.leanclient.app", proofs=client?"":"https://proofs.leanclient.app";
 const explorer="https://explorer.solana.com/tx/";
 const proofMarket="AE7m5Xh5aSFEBLsxV2Jukm87yswsC7QnNAt8iSvLkJEj";
 const stages={claim:"Launched",cancelled:"Reclaimed",refund:"Refunds open",upcoming:"Upcoming",open:"Open",finalize:"Ready to finalize"};
@@ -118,7 +119,7 @@ async function saleList(ctx) {
   root.replaceChildren();
   if(incomplete)root.append(note("Some Launch accounts were unavailable. Your list may be incomplete.",launches+"/mine","Review on Launch ↗"));
   if(entries.length)root.append(...entries);
-  else if(!incomplete)root.append(note("No open receipts or created presales for this wallet.",launches+"/","Browse presales ↗"));
+  else if(!incomplete)root.append(note("No open receipts or created presales for this wallet.",launches+(client?"":"/"),"Browse presales ↗"));
   root.append(el("small","pf-explainer","Completed claims and refunds close their receipts. Open a presale to see its full terms."));
   ctx.onReceipts?.();
   if(rows.length){

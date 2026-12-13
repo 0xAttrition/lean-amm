@@ -835,7 +835,7 @@ function showView() {
   const views = ["swap", "pairs", "portfolio", "token", "stake", "launch", "pools", "create"];
   const param = new URLSearchParams(location.search).get("t");
   const tParam = param && tokens.isAddress(param) ? param : null;
-  let v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : /^\/portfolio\/?$/.test(location.pathname) ? "portfolio" : /\/stake\/?$/.test(location.pathname) ? "stake" : tParam ? "token" : /^\/pairs\/?$/.test(location.pathname) ? "pairs" : "swap";
+  let v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : /^\/launch\/?$/.test(location.pathname) ? "launch" : /^\/portfolio\/?$/.test(location.pathname) ? "portfolio" : /\/stake\/?$/.test(location.pathname) ? "stake" : tParam ? "token" : /^\/pairs\/?$/.test(location.pathname) ? "pairs" : "swap";
   if (v === "token" && !tParam) v = "pairs";
   for (const id of views) $("view-" + id).hidden = id !== v;
   portfolio.show(v === "portfolio");

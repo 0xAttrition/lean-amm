@@ -473,3 +473,20 @@ footer.lc-foot .wrap{display:grid;grid-template-columns:1.65fr 1fr 1fr 1fr;align
 .pf-note {padding:8px 0 16px}
 .pf-note strong {font-size:24px;letter-spacing:-.035em}
 .pf-explainer {margin:12px 0 0}
+
+html[data-client] .nav .tabs {gap:clamp(10px,1.4vw,22px)}
+@media(max-width:1150px) and (min-width:981px) {
+  html[data-client] .nav .tabs {gap:12px}
+  html[data-client] .nav .tabs>a {font-size:14px}
+  html[data-client] .nav .tabs [data-view=pairs] span:first-child {display:none}
+  html[data-client] .nav .tabs [data-view=pairs] span:last-child {text-transform:capitalize}
+}
+@media(min-width:626px) and (max-width:710px) {
+  html[data-client] .nav .tabs {gap:6px}
+  html[data-client] .nav .tabs>a {font-size:13px}
+}
+@media(max-width:625px) {
+  html[data-client] .nav .tabs {gap:5px}
+  html[data-client] .nav .tabs>a:is([href="/presales"],[href="/proofs"]) {display:none}
+  html[data-client] .nav .tabs .lc-more {display:block;position:relative}
+}
