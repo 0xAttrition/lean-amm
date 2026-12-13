@@ -230,16 +230,36 @@ if (process.env.BROWSER_DRIVER) test("wallet lifecycle, no stale data, position 
             });
             return fixture;
           },updatePrices:async()=>{},
-          extras:({owner,connection,presales,proofs,signal})=>{
+          dayPrices:async signal=>{
+            if (s.user.equals(pk(25))) return new Promise(resolve=>{
+              state.lateQuote=()=>resolve({observed:Date.now(),quotes:{[sol]:{decimals:9,usd:150,change:95}}});
+            });
+            return {observed:Date.now(),quotes:{[sol]:{decimals:9,usd:150,change:-4.25}}};
+          },
+          extras:({owner,connection,presales,proofs,signal,onReceipts})=>{
             state.calls++;
             if(signal.aborted || connection!==s.connection || !owner.equals(s.user)) throw Error();
             if(owner.equals(pk(25))) state.late=()=>{presales.textContent="stale";state.aborted=signal.aborted;};
             presales.innerHTML='<div class="pf-line pf-extra-line"><div><b>Test presale</b><small>1 SOL contributed</small></div><a class="pf-action">Review</a></div>';
+            if(owner.equals(pk(24))){
+              for(const kind of ["claim","refund","refund"]){
+                const d=document.createElement("div");
+                d.className="pf-line";
+                const button=document.createElement("button");
+                button.dataset.collect=kind;button.textContent=kind;button.onclick=()=>state.events.push("payment");
+                d.append(button);presales.append(d);
+              }
+            }
+            onReceipts();
             proofs.innerHTML='<div class="pf-note"><strong>1 SOL</strong><small>Net bounty payouts</small></div>';
           },
         });
         window.choose=select;
         window.changeConnection=()=>{s.connection={};s.v2.reader=s.connection;api.render()};
+        window.toggleStake=on=>{
+          s.epoch={epoch:1};s.unstakes=on?[{pubkey:pk(7),withdrawer:s.user,lamports:1n,state:1}]:[];
+          api.render();
+        };
         window.changePrice=()=>{mock(sol,165);api.render()};
         api.show(true);
       `,resolveDir:fileURLToPath(new URL("../src/",import.meta.url))},
@@ -255,6 +275,16 @@ if (process.env.BROWSER_DRIVER) test("wallet lifecycle, no stale data, position 
     assert.equal(await page.locator("[data-block=launches] .pf-line").count(),1);
     await page.evaluate(()=>{api.show(true);api.render();api.render()});
     assert.equal(await page.evaluate(()=>state.calls),1);
+    assert.match(await page.locator(".pf-move").first().textContent(),/-4.25% 24h/);
+    assert.match(await page.locator("[data-review=refund]").textContent(),/2 presale refunds/);
+    await page.evaluate(()=>window.toggleStake(true));
+    for (const [action,match] of [["claim","[data-collect=claim]"],["refund","[data-collect=refund]"],["fees","[data-position='1']"],["stake","[data-inactive]"]]) {
+      await page.click("[data-review="+action+"]");
+      assert(await page.evaluate(sel=>document.activeElement.matches(sel) || !!document.activeElement.querySelector(sel),match));
+    }
+    assert.deepEqual(await page.evaluate(()=>state.events),[]);
+    await page.evaluate(()=>window.toggleStake(false));
+    assert.equal(await page.locator("[data-review=stake]").count(),0);
     await page.click("[data-position='0']");
     await page.click("[data-position='1']");
     assert.deepEqual(await page.evaluate(()=>state.events),[id(1),id(8)]);
@@ -271,14 +301,15 @@ if (process.env.BROWSER_DRIVER) test("wallet lifecycle, no stale data, position 
     assert.equal(await page.evaluate(()=>state.calls),3);
     await page.evaluate(()=>choose(25));
     await page.evaluate(()=>choose(24));
-    await page.evaluate(()=>{state.finish();state.late();});
+    await page.evaluate(()=>{state.finish();state.late();state.lateQuote();});
+    assert.match(await page.locator(".pf-move").first().textContent(),/-4.25% 24h/);
     assert.equal(await page.evaluate(()=>state.aborted),true);
     assert.equal(await page.locator(".pf-total strong").innerText(),"$9,116.65");
     assert.doesNotMatch(await page.locator("#portfolioRoot").innerText(),/stale/);
     await page.evaluate(()=>api.refreshBalances());
     assert.deepEqual(await page.evaluate(()=>[state.calls,state.reads]),[5,5]);
     await page.evaluate(()=>window.changePrice());
-    assert.match(await page.locator(".pf-hold .pf-compact").first().innerText(),/10%/);
+    assert.match(await page.locator(".pf-hold .pf-compact").first().innerText(),/10% visit/);
     await page.evaluate(()=>window.changeConnection());
     assert.deepEqual(await page.evaluate(()=>[state.calls,state.reads]),[6,6]);
     await page.evaluate(()=>choose(null));

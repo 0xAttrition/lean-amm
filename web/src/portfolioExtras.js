@@ -102,6 +102,7 @@ async function saleList(ctx) {
     const action=claim?"Claim":"Refund";
     const details=claim?amount(r.tokens,r.decimals)+" tokens"+(r.back?" + "+amount(r.back)+" SOL":""):amount(r.back)+" SOL";
     const button=el("button","pf-action pf-collect",action);
+    button.dataset.collect=claim?"claim":"refund";
     button.type="button";button.setAttribute("aria-label",action+" "+details+" for "+tokens.short(r.mint));
     const d=line(title,details+" · Receipt "+tokens.short(r.receipt),button);
     const caption=d.firstChild;
@@ -119,6 +120,7 @@ async function saleList(ctx) {
   if(entries.length)root.append(...entries);
   else if(!incomplete)root.append(note("No open receipts or created presales for this wallet.",launches+"/","Browse presales ↗"));
   root.append(el("small","pf-explainer","Completed claims and refunds close their receipts. Open a presale to see its full terms."));
+  ctx.onReceipts?.();
   if(rows.length){
     await tokens.lookup([...new Set(rows.map(r=>String(r.mint)))].slice(0,50)).catch(()=>{});
     if(!signal.aborted)labels.forEach(update=>update());

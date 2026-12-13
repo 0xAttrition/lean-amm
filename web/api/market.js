@@ -1,6 +1,7 @@
-// Public, read-only market history. Both feeds have fixed upstream queries.
+// Public, read-only market history. All feeds use fixed upstream queries.
 // No caller-supplied address, RPC method, URL, credential or signed payload.
 import { V2_PROGRAM, V2_ENABLED, V2_BUILD_SHA256 } from "../src/v2deployment.js";
+import { POPULAR, dailyFeed } from "../src/dayPrices.js";
 
 const NETWORK = "https://api.mainnet-beta.solana.com";
 const V1_INDEX = "https://lean-amm-api-production.up.railway.app/pools";
@@ -252,11 +253,17 @@ async function recent(signal) {
   return { through, from, gaps, opened, trades:trades.reverse() };
 }
 
+async function prices(signal) {
+  const url="https://lite-api.jup.ag/price/v3?ids="+POPULAR.join(",");
+  return dailyFeed(await json(url,signal));
+}
+
 // Coalesce misses in a warm region, including during an upstream outage.
 // At most 8 new v2 and 2 v1 transaction reads in any cold refresh.
 const feeds = new Map([
   ["v2", { read:recent, seconds:20 }],
   ["ages", { read:ages, seconds:600 }],
+  ["prices", { read:prices, seconds:60 }],
 ]);
 
 export default async function handler(req, res) {

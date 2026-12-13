@@ -4,6 +4,7 @@ import * as amm from "./amm.js";
 import { quoteRemove, U64 } from "./v2.js";
 import * as sp from "./stakepool.js";
 import * as tokens from "./tokens.js";
+import { dailyChange } from "./dayPrices.js";
 import { icon, guardIcons } from "./picker.js";
 
 const key = value => typeof value === "string" ? value : value?.toBase58?.();
@@ -190,10 +191,10 @@ export function priceMove(asset, baseline) {
   return 100*(asset.usd/baseline.usd-1);
 }
 
-function movement(pct) {
+function movement(pct,period) {
   if (!Number.isFinite(pct)) return "";
   const n = Number(pct.toFixed(2));
-  return `<small class="pf-move ${n>0?"pf-up":n<0?"pf-down":""}">${n>0?"+":""}${fmt(n,2)}%</small>`;
+  return `<small class="pf-move ${n>0?"pf-up":n<0?"pf-down":""}">${n>0?"+":""}${fmt(n,2)}% <span>${period}</span></small>`;
 }
 
 function summary(data,at) {
@@ -226,14 +227,16 @@ function summary(data,at) {
   </div>${data.issues.length ? `<div class="pf-notice" role="status">Unavailable now · ${esc(data.issues.join(", "))}. Refresh to retry.</div>` : ""}`;
 }
 
-function holdings(data,baseline,showAll) {
+function holdings(data,baseline,showAll,feed) {
   const limit = 8, visible = showAll ? data.wallet : data.wallet.slice(0,limit);
   const rows = visible.map(t => {
     const meta = tokens.info(t.mint), isWrapped = t.mint === SOL && !t.native;
     const id = t.native ? "native" : t.mint;
     const tags = (t.frozen ? pill("Frozen") : "")+(!priceable(meta) ? pill("Unverified") : "");
     const name = isWrapped ? "Wrapped SOL" : label(t.mint);
-    const move = movement(priceMove(t,baseline.assets.get(id)));
+    const day = dailyChange(feed,t);
+    const visit = priceMove(t,baseline.assets.get(id));
+    const move = day != null ? movement(day,"24h") : visit ? movement(visit,"visit") : "";
     return `<div class="pf-hold">
       <div class="pf-asset">${art(t.mint)}<div><b>${name}</b>${tags}
         ${t.native ? '<small>Native</small>' : copy(t.mint,"mint address")}</div></div>
@@ -245,7 +248,7 @@ function holdings(data,baseline,showAll) {
   const more = data.wallet.length <= limit ? "" :
     `<button class="pf-more" type="button" data-all aria-expanded="${showAll}">${showAll ? "Show fewer" : `View all ${data.wallet.length} assets`}</button>`;
   const body = rows.length ? `<div class="pf-hold pf-labels"><span>Asset</span><span>Balance</span><span>Price</span><span>Value</span></div>${rows.join("")}${more}
-    <p class="pf-note">Price changes since ${esc(clock(baseline.at))} appear for unchanged wallet balances. Staking and LP tokens are shown separately.</p>` :
+    <p class="pf-note">24h shows the token’s USD price change from Jupiter. Visit compares prices since ${esc(clock(baseline.at))} for unchanged balances. Neither measures your profit.</p>` :
     empty(data.issues.length ? "No wallet balances loaded." : "No wallet balances yet.");
   return panel("wallet",title("Holdings",link("#swap","Swap")),body);
 }
@@ -275,7 +278,7 @@ function liquidity(s,data) {
       <div>${pair(pool,pos)}<small class="${invalid?"pf-caution":""}">${lock}</small></div>
       <div><small class="pf-mobile">Unlocked</small><b>${invalid?"—":positionValue(principal)}</b><small>${invalid?"":amounts(principal)}</small></div>
       <div><small class="pf-mobile">Earned fees</small><b>${!pos?"In pool":invalid?"—":positionValue(fees)}</b><small>${!pos?"Included in LP value":invalid?"":amounts(fees)}</small></div>
-      <button type="button" class="pf-action" data-position="${i}">${invalid?"Review":"Manage"}</button>
+      <button type="button" class="pf-action" data-position="${i}"${pos&&!invalid&&fees.some(t=>t.amount>0n)?" data-fees":""}>${invalid?"Review":"Manage"}</button>
     </div>`;
   }).join("");
   const status = positionsReady(s) && s.loadedOnce && !s.readError ? "No open liquidity positions." : "No positions loaded.";
@@ -289,7 +292,7 @@ function stake(s,data) {
   const rows = data.staking.map(t => {
     const note = t.address ? copy(t.address,"stake account") :
       s.stakePool?.supply && !s.stakeError ? `<small>1 lSOL ≈ ${fmt(sp.rate(s.stakePool))} SOL</small>` : "";
-    return `<div class="pf-line"><div class="pf-asset">${art(t.mint)}<div><b>${labels[t.status]}</b>${t.frozen?pill("Frozen"):""}${note}</div></div>
+    return `<div class="pf-line"${t.status==="ready"?" data-inactive":""}><div class="pf-asset">${art(t.mint)}<div><b>${labels[t.status]}</b>${t.frozen?pill("Frozen"):""}${note}</div></div>
       <div class="pf-end"><b>${money(t.value)}</b><small>${amount(t)} ${label(t.mint)}</small></div></div>`;
   }).join("");
   return panel("stake",title("Staking",link("#stake","Stake &amp; unstake")),rows || empty("No lSOL or native stake accounts loaded."));
@@ -321,6 +324,7 @@ function shell(address) {
     <div>${copy(address,"wallet address")}<button type="button" class="pf-reload" data-reload>${refreshSvg} Refresh</button></div>
     </div>
     <div class="pf-feedback" role="status"></div>
+    <div class="pf-review" role="region" aria-label="Ready to review" hidden></div>
     <div class="pf-body" aria-busy="true"><div class="pf-panel pf-busy" role="status">Reading wallet balances…</div></div>
     <div class="pf-grid pf-extras">
       ${panel("presales",title("Presales"),'<div data-slot="presales"></div>')}
@@ -345,20 +349,47 @@ async function priceAssets(state,held,signal) {
   }
 }
 
+async function readDayPrices(signal) {
+  const response=await fetch("/api/market?feed=prices",{
+    credentials:"omit",redirect:"error",signal:AbortSignal.any([signal,AbortSignal.timeout(5500)])
+  });
+  if (!response.ok) throw Error("No daily quotes");
+  return response.json();
+}
+
 export function setupPortfolio({root,snapshot,connect,refresh,manageV1,manageV2,extras,
-                                 read = readHoldings, updatePrices = priceAssets}) {
+                                 read = readHoldings, updatePrices = priceAssets, dayPrices = readDayPrices}) {
   let visible = false, owner = null, reader = null;
-  let balances, at, current, baseline, expanded = false, walletJob, extrasJob, timer, lastMarkup;
+  let reviewMarkup, pricesJob, feed, balances, at, current, baseline, expanded = false, walletJob, extrasJob, timer, lastMarkup;
   const el = selector => root.querySelector(selector);
   const matches = s => visible && owner === key(s.user) && reader === s.connection;
 
   function reset() {
-    walletJob?.abort(); extrasJob?.abort();
+    walletJob?.abort(); extrasJob?.abort(); pricesJob?.abort();
     walletJob = extrasJob = null;
-    owner = reader = balances = at = current = baseline = lastMarkup = null;
+    reviewMarkup = owner = reader = feed = balances = at = current = baseline = lastMarkup = null;
     expanded = false;
     clearTimeout(timer);
     root.replaceChildren();
+  }
+
+  // Shortcuts only move to the matching row. No wallet action is called here.
+  function review() {
+    const box=el(".pf-review");
+    if (!box) return;
+    const buttons=[];
+    const add=(count,kind,noun,suffix="")=>{
+      if (count) buttons.push(`<button type="button" data-review="${kind}">${count} ${noun}${count===1?"":"s"}${suffix} <span aria-hidden="true">↓</span></button>`);
+    };
+    add(root.querySelectorAll('[data-collect="claim"]').length,"claim","presale claim");
+    add(root.querySelectorAll('[data-collect="refund"]').length,"refund","presale refund");
+    add(root.querySelectorAll('[data-fees]').length,"fees","position"," with LP fees");
+    add(root.querySelectorAll('[data-inactive]').length,"stake","inactive stake account");
+    const html=buttons.length ? `<strong>Ready to review</strong><div>${buttons.join("")}</div>` : "";
+    if (reviewMarkup!==html) {
+      box.hidden=!html;
+      box.innerHTML=reviewMarkup=html;
+    }
   }
 
   // Keep independent nodes alive across pool and price updates. A late result
@@ -377,11 +408,14 @@ export function setupPortfolio({root,snapshot,connect,refresh,manageV1,manageV2,
       return node;
     }
     const presales = slot("presales"), proofs = slot("proofs");
+    review();
+    const onReceipts=()=>{if(!signal.aborted && matches(snapshot()))review();};
     if (extras) Promise.resolve().then(() => {
-      if (!signal.aborted) return extras({owner:s.user,connection:reader,presales,proofs,signal});
+      if (!signal.aborted) return extras({owner:s.user,connection:reader,presales,proofs,signal,onReceipts});
     }).catch(() => {
       if (signal.aborted) return;
       for (const slot of [presales,proofs]) slot.innerHTML = empty("Activity is unavailable. Refresh to retry.");
+      review();
     });
   }
 
@@ -393,13 +427,14 @@ export function setupPortfolio({root,snapshot,connect,refresh,manageV1,manageV2,
     const open = details?.open;
     const previous = document.activeElement;
     const focusIndex = [...body.querySelectorAll("button,summary")].indexOf(previous);
-    const markup = summary(current,at)+holdings(current,baseline,expanded)+liquidity(s,current)+
+    const markup = summary(current,at)+holdings(current,baseline,expanded,feed)+liquidity(s,current)+
       `<div class="pf-grid">${stake(s,current)}${launches(s,current)}</div>`;
     if (markup === lastMarkup) return;
     body.innerHTML = lastMarkup = markup;
     if (open) body.querySelector("details").open = true;
     if (focusIndex >= 0) body.querySelectorAll("button,summary")[focusIndex]?.focus({preventScroll:true});
     guardIcons(body);
+    review();
   }
 
   async function fetchWallet(manual = false) {
@@ -415,6 +450,14 @@ export function setupPortfolio({root,snapshot,connect,refresh,manageV1,manageV2,
     if (manual) refreshExtras();
     try {
       const pools = manual ? Promise.resolve().then(refresh).catch(() => {}) : Promise.resolve();
+      // An optional public quote must never delay a wallet read or the action panels.
+      pricesJob?.abort();
+      const dayJob=pricesJob=new AbortController();
+      void Promise.resolve().then(()=>dayPrices(dayJob.signal)).then(result=>{
+        if (dayJob.signal.aborted || !valid()) return;
+        feed=result;
+        paint();
+      }).catch(()=>{});
       const result = await read(reader,s.user);
       if (!valid()) return;
       balances = result;
@@ -433,6 +476,7 @@ export function setupPortfolio({root,snapshot,connect,refresh,manageV1,manageV2,
       if (!valid()) return;
       balances = current = lastMarkup = null;
       body.innerHTML = '<div class="pf-panel pf-busy" role="status">Could not read this wallet. Refresh to retry.</div>';
+      review();
     } finally {
       if (valid()) {
         button.disabled = false;
@@ -482,6 +526,16 @@ export function setupPortfolio({root,snapshot,connect,refresh,manageV1,manageV2,
       expanded = !expanded;
       paint();
       el("[data-all]")?.focus({preventScroll:true});
+    }
+    if (action.review) {
+      const selector={stake:"[data-inactive]",fees:"[data-fees]",claim:'[data-collect="claim"]',refund:'[data-collect="refund"]'}[action.review];
+      const row=selector && el(selector)?.closest(".pf-line,.pf-position");
+      if (row) {
+        row.tabIndex=-1;
+        row.focus({preventScroll:true});
+        row.scrollIntoView({block:"center"});
+      }
+      return;
     }
     if (action.jump) {
       const target = el(`[data-block="${action.jump}"]`);

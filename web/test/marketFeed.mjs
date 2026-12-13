@@ -1,5 +1,6 @@
 // Local JSON-RPC fixtures only. No network, signer or serialized transaction.
 import assert from "node:assert/strict";
+import {POPULAR, SOL, dailyChange} from "../src/dayPrices.js";
 import handler, { activity } from "../api/market.js";
 import { V2_PROGRAM, V2_BUILD_SHA256 } from "../src/v2deployment.js";
 import { TOKEN, TOKEN_2022 } from "../src/amm.js";
@@ -152,6 +153,41 @@ try {
     assert.equal((await request({feed:"v2"})).status,503);
     index=saved;
   }
+  // No wallet-specific query. Only validated rows in the fixed mint set
+  // may be served and a cold cache miss must coalesce concurrent reads.
+  let dailyReads=0;
+  const rowPrice={blockId:50000,decimals:9,priceChange24h:2.7,usdPrice:150};
+  const daily={
+    [SOL]:rowPrice, [POPULAR[1]]:{...rowPrice,priceChange24h:0,decimals:6},
+    [POPULAR[2]]:{...rowPrice,priceChange24h:"4"},[POPULAR[3]]:{...rowPrice,blockId:41000},
+    [POPULAR[4]]:{...rowPrice,priceChange24h:-104},[POPULAR[5]]:{...rowPrice,usdPrice:0},
+    [POPULAR[6]]:{...rowPrice,blockId:70100}, [keys[2]]:rowPrice,
+  };
+  globalThis.fetch=async (url,init)=>{
+    dailyReads++;
+    assert.equal(url,"https://lite-api.jup.ag/price/v3?ids="+POPULAR.join(","));
+    assert.equal(init.method,"GET");
+    assert.equal(init.redirect,"error");
+    return Response.json(daily);
+  };
+  assert.equal((await request({feed:"prices",wallet:keys[2]})).status,400);
+  assert.equal((await request({feed:"prices",ids:keys[2]})).status,400);
+  assert.equal(dailyReads,0);
+  const [first,second]=await Promise.all([request({feed:"prices"}),request({feed:"prices"})]);
+  assert.equal(first.status,200);assert.deepEqual(first.body,second.body);
+  assert.equal(dailyReads,1);
+  const {body}=first;
+  assert.deepEqual(Object.keys(body.quotes),[SOL,POPULAR[1]]);
+  const saved={mint:SOL,decimals:9,usd:149.8};
+  assert.equal(dailyChange(body,saved),2.7);
+  assert.equal(dailyChange(body,{...saved,mint:POPULAR[1],decimals:6}),0);
+  for(const asset of [{decimals:8},{mint:keys[2]},{usd:120},{usd:null},{usd:Infinity}])
+    assert.equal(dailyChange(body,{...saved,...asset}),null);
+  for(const timestamp of [now-30001,now+180001])assert.equal(dailyChange(body,saved,timestamp),null);
+  now+=61000;
+  delete daily[SOL];
+  assert.equal((await request({feed:"prices"})).status,503);
+  assert.equal(dailyReads,2);
 } finally {
   Date.now = originalTime;
   globalThis.fetch = originalFetch;

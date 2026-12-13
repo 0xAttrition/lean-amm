@@ -5,6 +5,8 @@
 
 import { PublicKey } from "@solana/web3.js";
 import * as amm from "./amm.js";
+import { SOL, TRUSTED } from "./dayPrices.js";
+export { LEAN, TRUSTED, POPULAR } from "./dayPrices.js";
 
 const API = "https://lite-api.jup.ag";
 // the backend's cached copies of Jupiter's answers, when there is one (else Jupiter itself)
@@ -17,23 +19,6 @@ export const ours = (u) => typeof u === "string" && [backend && backend + "/m/",
   .some((h) => h && u.startsWith(h));
 /** A token's icon, if it is safe to load: a verified or vouched-for token's, or one of ours. */
 export const iconOf = (t, u = t?.icon) => (u && (t?.verified || t?.trusted || ours(u)) ? u : "");
-const SOL = "So11111111111111111111111111111111111111112";
-export const LEAN = "B2HU7PEkoKmhkMhfZa5tFN3YJdwLeLq6Fg85saoo111";
-
-/** Mints this page vouches for: shown by name alone, first in the picker. */
-export const TRUSTED = {
-  [SOL]: "SOL",
-  EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v: "USDC",
-  Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB: "USDT",
-  [LEAN]: "LEAN",
-  LSoLDHpfdqaM4DSe76EX5Yj72ZT14UgLQFb7964QCib: "lSOL",
-  JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN: "JUP",
-  DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263: "BONK",
-  J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn: "JitoSOL",
-  mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So: "mSOL",
-  "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo": "PYUSD",
-};
-export const POPULAR = Object.keys(TRUSTED);
 /** Icons for trusted mints Jupiter may not list yet. */
 const ICONS = { LSoLDHpfdqaM4DSe76EX5Yj72ZT14UgLQFb7964QCib: "https://amm.leanclient.app/lsol.png" };
 const NAMES_ = { LSoLDHpfdqaM4DSe76EX5Yj72ZT14UgLQFb7964QCib: "Lean Staked SOL" };
