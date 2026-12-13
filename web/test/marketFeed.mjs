@@ -1,7 +1,7 @@
 // Local JSON-RPC fixtures only. No network, signer or serialized transaction.
 import assert from "node:assert/strict";
 import handler, { activity } from "../api/market.js";
-import { V2_PROGRAM } from "../src/v2deployment.js";
+import { V2_PROGRAM, V2_BUILD_SHA256 } from "../src/v2deployment.js";
 import { TOKEN, TOKEN_2022 } from "../src/amm.js";
 
 function encode(bytes) {
@@ -90,9 +90,15 @@ const calls = [], rows = Array.from({length:12}, (_,i) => ({
   ...row, signature:encode(Buffer.alloc(64,10+i)), slot:row.slot-i, blockTime:row.blockTime-i,
 }));
 rows.push({ ...row, slot:480486410, blockTime:row.blockTime-12 });
-let now = originalTime(), reject = false;
+let now = originalTime(), reject = false, index, requests=0;
 Date.now = () => now;
 globalThis.fetch = async (url, init) => {
+  if (url === "https://lean-amm-api-production.up.railway.app/v2/activity") {
+    requests++;
+    assert.equal(init.method,"GET");
+    assert.equal(init.redirect,"error");
+    return index ? Response.json(index) : new Response("",{status:503});
+  }
   assert.equal(url,"https://api.mainnet-beta.solana.com");
   const {method,params} = JSON.parse(init.body);
   calls.push(method);
@@ -133,6 +139,19 @@ try {
   now += 22000;
   assert.equal((await request({feed:"v2"})).status,503);
   assert.equal(calls.length,15,"honor retry-after");
+  assert.equal(requests,4);
+  now+=65000;
+  index={version:2,program:V2_PROGRAM,sha256:V2_BUILD_SHA256,deployedSlot:480486410,verifiedSlot:481002234,
+    through:Math.floor(now/1000),updated:now,from:0,gaps:0,opened:[],trades:[]};
+  assert.equal((await request({feed:"v2"})).body.source,"index");
+  assert.equal(calls.length,15);
+  for (const invalid of [{program:"bad"},{sha256:"0".repeat(64)},{gaps:1},{updated:1},{trades:[{}]}]) {
+    const saved=index;
+    now+=24000;
+    index={...saved,...invalid};
+    assert.equal((await request({feed:"v2"})).status,503);
+    index=saved;
+  }
 } finally {
   Date.now = originalTime;
   globalThis.fetch = originalFetch;

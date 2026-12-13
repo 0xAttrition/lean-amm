@@ -1,6 +1,6 @@
 // Public, read-only market history. Both feeds have fixed upstream queries.
 // No caller-supplied address, RPC method, URL, credential or signed payload.
-import { V2_PROGRAM, V2_ENABLED } from "../src/v2deployment.js";
+import { V2_PROGRAM, V2_ENABLED, V2_BUILD_SHA256 } from "../src/v2deployment.js";
 
 const NETWORK = "https://api.mainnet-beta.solana.com";
 const V1_INDEX = "https://lean-amm-api-production.up.railway.app/pools";
@@ -183,7 +183,40 @@ async function ages(signal) {
 // A single bounded window for the whole program. Keep decoded rows between
 // warm invocations. New calls cannot select arbitrary transaction signatures.
 let transactions = new Map();
+// This endpoint is fixed. Never forward visitor-supplied parameters to the index.
+async function indexed(signal) {
+  check(V2_ENABLED);
+  const url = new URL("/v2/activity", V1_INDEX).href;
+  const x = await json(url, AbortSignal.any([signal, AbortSignal.timeout(1800)]));
+  const age = Date.now()-x?.updated;
+  check(x?.version===2 && x.program===V2_PROGRAM && x.sha256===V2_BUILD_SHA256 &&
+    x.deployedSlot===DEPLOYED && Number.isSafeInteger(x.verifiedSlot) && x.verifiedSlot>DEPLOYED &&
+    age>=-30000 && age<=180000 && Number.isSafeInteger(x.through) &&
+    x.through*1000>=Date.now()-300000 && x.through*1000<=Date.now()+30000 &&
+    Number.isSafeInteger(x.from) && x.from>=0 && x.from<=x.through &&
+    Number.isSafeInteger(x.gaps) && x.gaps>=0 && (!x.gaps || x.from>0) &&
+    Array.isArray(x.opened) && x.opened.length<=1024 && Array.isArray(x.trades) && x.trades.length<=1024);
+  const time = n=>Number.isSafeInteger(n) && n>0 && n<=x.through;
+  const value = n=>typeof n==="string" && /^[1-9][0-9]{0,19}$/.test(n) && BigInt(n)<(1n<<64n);
+  const decimals = n=>Number.isInteger(n) && n>=0 && n<=255;
+  const opened = x.opened.map(({pool,time:t})=>{
+    check(isKey(pool) && time(t));
+    return {pool,time:t};
+  });
+  let prev=x.through;
+  const trades = x.trades.map(({pool,user,mi,mo,vi,vo,auth,t,decIn,decOut,sig,side,in:a,out:b})=>{
+    check([pool,user,mi,mo,vi,vo,auth].every(isKey) && mi!==mo && vi!==vo &&
+      time(t) && t<=prev && value(a) && value(b) && decimals(decIn) && decimals(decOut) &&
+      (side==="sell" || side==="buy") && typeof sig==="string" && /^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(sig));
+    prev=t;
+    return {pool,user,mi,mo,vi,vo,auth,t,decIn,decOut,sig,side,in:a,out:b};
+  });
+  return {through:x.through,from:x.from,gaps:x.gaps,opened,trades,source:"index",verifiedSlot:x.verifiedSlot};
+}
+
 async function recent(signal) {
+  try { return await indexed(signal); }
+  catch { /* Keep the bounded finalized RPC fallback during index maintenance. */ }
   check(V2_ENABLED);
   const through = Math.floor(Date.now() / 1000);
   const rows = await signatures(V2_PROGRAM, 128, signal);
