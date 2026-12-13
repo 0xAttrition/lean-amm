@@ -1,5 +1,6 @@
 // Lean Launch mainnet releases. See Lean-Client/lean-launch at 5728a7a (v5)
-// 3c52029 (wallet limits) and 6f8f0a1 (scheduled SOL and USDC). No program, recipient or instruction from a URL.
+// 3c52029 (wallet limits), 6f8f0a1 (scheduled SOL and USDC), f861cc0 (native v2).
+// No program, recipient or instruction from a URL.
 import {Buffer} from "buffer";
 import {PublicKey, SystemProgram, TransactionInstruction, TransactionMessage, VersionedTransaction} from "@solana/web3.js";
 
@@ -16,6 +17,8 @@ export const releases = new Map([
   ["8KDmVqCoA5XdPvr47KvAuLNkKk5mBjAQ7PCrYRj5aas9", 2, true, "0fd66b9bcf3ed6696673fe08049dc58bee0ef71ab86020d2655fdf32acf98c72", 70608, true],
   ["72djvBXHUyKVocCWVBXY1FXheruWignF3tUD9NDVyWcV", 3, false, "d65ff14b37ccc002ac1ed3fb8e376147219cf84aaf64ea97c4b9cfcb15099886", 70904, true],
   ["2VVacvTkd2up2KryCvdzcv4PVgnVgqnF3ZFvYukR94Y7", 3, true, "3da2c7c3598d4760effdd5653644944b4a3f4c7977033a0c2e9accf43d9696cd", 67640, true],
+  ["GCck9xGUuG2ywejB7KAcP6uxtosDe5rnJKw6vJyS8JaF", 4, false, "1f11983aca1dd5f5f9d6f37895419a503fbc12471bc2a3bd6c1ad9d36f618de8", 72304, true],
+  ["5yWdcV6zERowB67UScWYwjSuv5UxXunZKccfEgHHuLi9", 4, true, "d06101af759c6aac282c214008d7aee7d1f8f2d49d662a50d6a8ed6b22412a5b", 69040, true],
 ].map(([address,venue,capped,hash,size,scheduled=false])=>[address,{venue,capped,hash,size,scheduled}]));
 export const USDC = new PublicKey("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
 export const spl = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
