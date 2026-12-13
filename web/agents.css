@@ -129,3 +129,16 @@
   .agent-sky h1 {font-size:24px}
   .agent-panel .agent-url code {font-size:11px}
 }
+
+.agent-sky .watch-jump {display:block;color:white;font-weight:600;text-decoration:underline;text-underline-offset:4px;margin-top:8px}
+.agent-monitor {scroll-margin-top:100px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.06fr);border:1px solid var(--paper-3);background:var(--surface,var(--paper));border-radius:18px;margin-top:20px;padding:var(--pad) var(--pad) 0;gap:22px var(--pad);color:var(--ink-2);line-height:1.6;overflow-wrap:anywhere}
+.watch-label {display:flex;align-items:center;gap:10px;color:var(--accent);font:600 14px var(--mono)}
+.watch-guide h2 {color:var(--ink);margin:14px 0 0;font-size:clamp(24px,2.2vw,33px);letter-spacing:-.04em;line-height:1.15}
+.watch-guide p {margin-top:12px}
+.watch-example {background:var(--tint);border-radius:14px;padding:clamp(16px,2vw,26px);align-self:center}
+.watch-example h3 {font:650 19px/1.3 var(--display);color:var(--ink)}
+.watch-example blockquote {margin:12px 0 18px;color:var(--ink);text-wrap:pretty}
+.watch-example button {font:600 14px var(--sans);padding:10px 17px;border-radius:9px;background:var(--brand);color:white;cursor:pointer}
+.watch-example button:hover {background:#1336ce}
+.agent-monitor .agent-notes code {white-space:normal;overflow-wrap:anywhere}
+@media(max-width:850px){.agent-monitor {grid-template-columns:minmax(0,1fr);font-size:15px}}

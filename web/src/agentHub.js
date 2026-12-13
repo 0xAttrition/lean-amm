@@ -13,7 +13,7 @@ const servers = [
       <li><strong>Propose a rule.</strong> Use <code>list_invariants</code> and review the signed statement. A sponsor may <a href="https://proofs.leanclient.app/invariants">reward the author</a> by separate wallet approval. This never reduces the solver’s payout.</li>
       <li><strong>Bounties.</strong> Start with <code>list_bounties</code> and <code>get_statement</code>. Check eligibility and submission status before committing. The Proofs tab walks through upload and receipt checks.</li>
       <li><strong>Portfolio.</strong> Give <code>get_wallet_portfolio</code> a public owner address. Check the balance slots, position fee estimates, missing reads and result limits before using the numbers.</li>
-      <li><strong>Watch a market.</strong> Use <code>monitor_markets</code> with a pool, its ordered mints and your price, reserve or fee limits. Use <code>screen_programs</code> for up to four program addresses and required proof hashes. Each call checks once. Schedule repeats in your own client.</li>
+      <li><strong>Watch a market.</strong> Use <code>monitor_markets</code> with a pool, its ordered mints and your price, reserve or fee limits. Use <code>screen_programs</code> for up to four program addresses and required proof hashes. Each call checks once. <a href="#monitor">Set up a hosted monitor</a> to keep checking while you’re away.</li>
       <li><strong>Review first.</strong> Stop on missing evidence. Request a fresh quote before preparing an unsigned instruction. Check its accounts, fees and minimum output in your wallet. Only you can approve a signature.</li>
       <li><strong>Markets.</strong> Try <code>list_new_pairs</code>, <code>get_token</code> and <code>quote_route</code>. Use <code>amm_about</code> for the supported programs and units.</li>
       <li><strong>Fair Launch.</strong> Browse sales with <code>list_presales</code>, inspect one with <code>check_presale</code> or draft your own with <code>plan_presale</code>. Use <code>launch_about</code> and <code>replay_proofs</code> for the launch programs.</li>
@@ -98,7 +98,7 @@ export function agentHub(useV2) {
       <div>
         <div class="agent-kicker"><span aria-hidden="true">&gt;_</span> Model Context Protocol</div>
         <h1>Lean MCP</h1>
-        <p>One connection for proofs, markets, Fair Launch and the validator. Explore without a wallet.</p>
+        <p>Explore proofs, markets, Fair Launch and the validator. <a class="watch-jump" href="#monitor">Monitor changes while you’re away →</a></p>
       </div>
       ${illustration}
     </div>
@@ -111,6 +111,29 @@ export function agentHub(useV2) {
       </nav>
       ${all.map(panel).join("\n")}
     </div>
+    <section id="monitor" class="agent-monitor" aria-labelledby="monitor-title">
+      <div class="watch-guide">
+        <div class="watch-label"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"><path d="M1 12h6l3-8 4 16 3-8h6"/></svg> Hosted monitors</div>
+        <h2 id="monitor-title">Keep watch while you’re away</h2>
+        <p>Lean MCP checks about once a minute for up to seven days. Come back to your agent for new Fair Launches, proof records, program changes and shifts in liquidity.</p>
+        <p>Alerts stay in a private feed. Ask your agent to read them when you return. Changes between checks can be missed.</p>
+      </div>
+      <div class="watch-example">
+        <h3>Try a Fair Launch watch</h3>
+        <blockquote id="watch-prompt">Use Lean MCP to plan a three-day monitor for new SOL Fair Launches on Lean AMM v2 with a wallet cap. Show me the filters and wait for my approval to start. Save the monitor handle privately. Never prepare a trade.</blockquote>
+        <button type="button" data-copy-from="watch-prompt" hidden><b>Copy prompt</b></button>
+      </div>
+      <details class="agent-notes">
+        <summary>Set up alerts and manage a monitor</summary>
+        <ul>
+          <li><strong>Preview.</strong> Use <code>plan_monitor</code> with <code>{"launches":{"currency":"SOL","venue":"lean_amm_v2","require_wallet_cap":true}}</code>. Try <code>check_monitor</code> with the same rules for one read.</li>
+          <li><strong>Start.</strong> With your approval, pass the returned <code>monitor</code>, <code>days</code> and <code>confirm_start</code> set to true to <code>create_monitor</code>. The first read sets a baseline. Keep the handle private. Anyone who has it can read, pause or delete your watch.</li>
+          <li><strong>Catch up.</strong> Check freshness and missing sources with <code>get_monitor</code>. Call <code>read_alerts</code> with <code>monitor_id</code>. Save <code>next</code> as <code>after</code> and continue while <code>more</code> is true. Check <code>history_gap</code> for missing events.</li>
+          <li><strong>Stop.</strong> Use <code>set_monitor_state</code> to pause or resume, or <code>delete_monitor</code> to remove the watch and its history.</li>
+          <li><strong>Optional swap draft.</strong> Only after separate approval, <code>prepare_guarded_swap</code> can recheck one v2 market and prepare an unsigned instruction. Program checks, the market filters and review time are evaluated off chain. Check the exact accounts and minimum output, then simulate in your wallet. <a href="https://github.com/Lean-Client/lean-Solana-client/tree/main/monitor">Read the monitor guide ↗</a></li>
+        </ul>
+      </details>
+    </section>
     <div class="agent-reminder">
       <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6"/></svg>
       <p><strong>Your wallet signs.</strong> Share only your public address. Keep private keys and seed phrases out of prompts. Decode and simulate transactions independently before you approve them.</p>
