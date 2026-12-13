@@ -223,7 +223,7 @@ function summary(data,at) {
       <div class="pf-ring" aria-hidden="true" style="background:${ring}"></div>
       <div class="pf-legend">${legend}</div>
     </div>
-    <details><summary>How this estimate works</summary><p>Verified or trusted token prices, plus lSOL at the stake pool rate when available. Values can lag the market. Wallet assets include frozen tokens. Native stake includes the full balance of stake accounts where this wallet can authorize withdrawals, including rent. Lockups can restrict access. Liquidity counts the unlocked share of real reserves. V2 estimates include token transfer fees and show pending earnings separately. Locked shares, presales and proof awards are excluded.</p></details>
+    <details><summary>How this estimate works</summary><p>Verified or trusted token prices, plus lSOL at the stake pool rate when available. Values can lag the market. Wallet assets include frozen tokens. Native stake includes the full balance of stake accounts where this wallet can authorize withdrawals, including rent. Lockups can restrict access. Liquidity counts the unlocked share of real reserves. V2 estimates include token transfer fees and show pending earnings separately. Locked shares, Fair Launches and proof awards are excluded.</p></details>
   </div>${data.issues.length ? `<div class="pf-notice" role="status">Unavailable now · ${esc(data.issues.join(", "))}. Refresh to retry.</div>` : ""}`;
 }
 
@@ -315,7 +315,7 @@ const disconnected = `<div class="pf-guest pf-panel">
     <rect x="14" y="28" width="88" height="62" rx="13"/>
     <path fill="var(--tint)" d="M101 46H83a13 13 0 0 0 0 26h18a6 6 0 0 0 6-6V52a6 6 0 0 0-6-6Z"/>
     <circle cx="85" cy="59" r="3" fill="var(--accent)"/></g></svg>
-  <h1 id="portfolioTitle">Your portfolio</h1><p>See your balances, liquidity and staking alongside presales, launches and proof earnings.</p>
+  <h1 id="portfolioTitle">Your portfolio</h1><p>See your balances, liquidity and staking alongside Fair Launches and proof earnings.</p>
   <button type="button" class="pf-connect" data-connect>Connect wallet</button><small>Viewing your portfolio requires no transaction.</small>
 </div>`;
 
@@ -327,7 +327,7 @@ function shell(address) {
     <div class="pf-review" role="region" aria-label="Ready to review" hidden></div>
     <div class="pf-body" aria-busy="true"><div class="pf-panel pf-busy" role="status">Reading wallet balances…</div></div>
     <div class="pf-grid pf-extras">
-      ${panel("presales",title("Presales"),'<div data-slot="presales"></div>')}
+      ${panel("presales",title("Fair Launches"),'<div data-slot="presales"></div>')}
       ${panel("proofs",title("Proof earnings"),'<div data-slot="proofs"></div>')}
     </div>`;
 }
@@ -413,8 +413,8 @@ export function setupPortfolio({activity,root,snapshot,connect,refresh,manageV1,
     const add=(count,kind,noun,suffix="")=>{
       if (count) buttons.push(`<button type="button" data-review="${kind}">${count} ${noun}${count===1?"":"s"}${suffix} <span aria-hidden="true">↓</span></button>`);
     };
-    add(root.querySelectorAll('[data-collect="claim"]').length,"claim","presale claim");
-    add(root.querySelectorAll('[data-collect="refund"]').length,"refund","presale refund");
+    add(root.querySelectorAll('[data-collect="claim"]').length,"claim","Fair Launch claim");
+    add(root.querySelectorAll('[data-collect="refund"]').length,"refund","Fair Launch refund");
     add(root.querySelectorAll('[data-fees]').length,"fees","position"," with LP fees");
     add(root.querySelectorAll('[data-inactive]').length,"stake","inactive stake account");
     const html=buttons.length ? `<strong>Ready to review</strong><div>${buttons.join("")}</div>` : "";

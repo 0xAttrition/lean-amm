@@ -119,8 +119,8 @@ async function saleList(ctx) {
   root.replaceChildren();
   if(incomplete)root.append(note("Some Launch accounts were unavailable. Your list may be incomplete.",launches+"/mine","Review on Launch ↗"));
   if(entries.length)root.append(...entries);
-  else if(!incomplete)root.append(note("No open receipts or created presales for this wallet.",launches+(client?"":"/"),"Browse presales ↗"));
-  root.append(el("small","pf-explainer","Completed claims and refunds close their receipts. Open a presale to see its full terms."));
+  else if(!incomplete)root.append(note("No open receipts or created Fair Launches for this wallet.",launches+(client?"":"/"),"Browse Fair Launches ↗"));
+  root.append(el("small","pf-explainer","Completed claims and refunds close their receipts. Open a Fair Launch to see its full terms."));
   ctx.onReceipts?.();
   if(rows.length){
     await tokens.lookup([...new Set(rows.map(r=>String(r.mint)))].slice(0,50)).catch(()=>{});
@@ -134,5 +134,5 @@ export async function portfolioExtras(ctx) {
     try {await load(ctx);}
     catch {if(!ctx.signal.aborted)root.replaceChildren(note("Couldn’t load this section.",where,label+" ↗"));}
   };
-  await Promise.all([load(saleList,ctx.presales,launches+"/mine","My presales"),load(proofList,ctx.proofs,proofs+"/bounties/mine","My bounties")]);
+  await Promise.all([load(saleList,ctx.presales,launches+"/mine","My Fair Launches"),load(proofList,ctx.proofs,proofs+"/bounties/mine","My bounties")]);
 }

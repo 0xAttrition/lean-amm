@@ -101,7 +101,7 @@ export function launchpad(io,page) {
     restore();
     const go=$("lGo"), modern=io.supportsV1, legacy=io.user && !modern;
     const ready=next.state.status==="ready";
-    $("newToken").querySelector(".path-action").textContent=pending?"Check your previous launch →":"Start a launch →";
+    $("newToken").querySelector(".path-action").textContent=pending?"Check your previous launch →":"Set up an instant pool →";
     show("lLegacyChoice",legacy && !pending);
     show("lPending",!!pending); show("lInputs",!pending);
     show("lRestore",io.user && !pending);

@@ -276,7 +276,7 @@ if (process.env.BROWSER_DRIVER) test("wallet lifecycle, no stale data, position 
     await page.evaluate(()=>{api.show(true);api.render();api.render()});
     assert.equal(await page.evaluate(()=>state.calls),1);
     assert.match(await page.locator(".pf-move").first().textContent(),/-4.25% 24h/);
-    assert.match(await page.locator("[data-review=refund]").textContent(),/2 presale refunds/);
+    assert.match(await page.locator("[data-review=refund]").textContent(),/2 Fair Launch refunds/);
     await page.evaluate(()=>window.toggleStake(true));
     for (const [action,match] of [["claim","[data-collect=claim]"],["refund","[data-collect=refund]"],["fees","[data-position='1']"],["stake","[data-inactive]"]]) {
       await page.click("[data-review="+action+"]");

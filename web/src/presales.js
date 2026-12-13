@@ -66,11 +66,11 @@ export function bindPresales() {
           !Number.isInteger(data.unreadable) || data.unreadable < 0) throw Error();
       const entries = data.presales.slice(0, 3).map(row);
       rows.replaceChildren(...entries);
-      status.textContent = data.unreadable ? "Some presales couldn’t be read" :
-        entries.length ? "Launch your own presale" : "No live or upcoming presales";
+      status.textContent = data.unreadable ? "Some Fair Launches couldn’t be read" :
+        entries.length ? "Live & upcoming" : "No live or upcoming Fair Launches";
     } catch {
       rows.replaceChildren();
-      status.textContent = "Presale preview unavailable";
+      status.textContent = "Fair Launch preview unavailable";
     } finally {
       busy = false;
       updated = Date.now();

@@ -24,7 +24,7 @@ const header = index.slice(0, index.indexOf('  <!-- ==='))
 const footer = index.slice(index.indexOf("<footer "), index.indexOf("<!-- dialogs -->"));
 const guideHero = {
   docs: ["AMM guide", "Learn how swaps, liquidity and staking work. Try a trade with example numbers, then check the details before signing."],
-  agents: ["Lean MCP", "Connect an agent to search Solana program proofs, compare markets, check presales, find bounties and follow the Lean validator."]
+  agents: ["Lean MCP", "Connect an agent to search Solana program proofs, compare markets, check Fair Launches, find bounties and follow the Lean validator."]
 };
 async function guide(page) {
   const [title, desc] = guideHero[page];
@@ -82,17 +82,16 @@ function clientLinks(html) {
     .replaceAll('href="https://amm.leanclient.app/docs','href="/docs/amm')
     .replaceAll('href="https://amm.leanclient.app/','href="/')
     .replaceAll('href="https://leanclient.app/','href="/')
-    .replaceAll('>Presales ↗</a>','>Presales</a>')
+    .replaceAll('>Fair Launch ↗</a>','>Fair Launch</a>')
     .replaceAll('>Program proofs ↗</a>', '>Program proofs</a>')
     .replaceAll('>Proofs ↗</a>', '>Proofs</a>')
-    .replaceAll('Plan a presale ↗','Create a presale →')
-    .replace('href="/presales">Presales</a>', 'href="/presales">Presales</a>\n      <a href="/proofs">Proofs</a>');
+    .replaceAll('Plan a Fair Launch ↗','Create a Fair Launch →');
 }
 
 // Keep the output allowlisted. The Lean Client stake entry serves assets under /s/.
 await rm("dist", { recursive:true, force:true });
 await mkdir("dist/s", { recursive:true });
-const shared = ["config.js","theme.js","app.js","logo.svg","lsol.png","shore.svg","style.css","markets.css","discover.css","trading.css","verification.css","portfolio.css"];
+const shared = ["config.js","theme.js","app.js","logo.svg","lsol.png","shore.svg","style.css","markets.css","discover.css","trading.css","navigation.css","verification.css","portfolio.css"];
 if (V2_ENABLED) shared.push("v2.css");
 await writeFile("dist/index.html",index);
 for (const f of [...shared,"lsol.json","guide.css","agents.css"]) await copyFile(f, join("dist",f));

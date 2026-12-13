@@ -8,8 +8,9 @@ const CHAIN = "mainnet-beta";
 const VAULT = "AE7m5Xh5aSFEBLsxV2Jukm87yswsC7QnNAt8iSvLkJEj";
 const feeds = {programs:"/api/programs?cluster="+CHAIN,sales:"/presales.json",
   bounties:"/api/bounties",proofs:"/api/proof-activity"};
-const names = {markets:"Markets",sales:"Presales",programs:"Programs",proofs:"Proofs",bounties:"Bounties",creators:"Creators"};
+const names = {markets:"Markets",sales:"Fair Launches",programs:"Programs",proofs:"Proofs",bounties:"Bounties",creators:"Creators"};
 const order = Object.keys(names);
+const categoryName = id=>id==="sales"?names[id]:names[id].toLowerCase();
 const sec = () => Math.floor(Date.now()/1000);
 const address = k => typeof k==="string" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(k) && tokens.isAddress(k);
 const valueOf = k => typeof k==="string" ? k : k?.toBase58?.();
@@ -179,7 +180,7 @@ export function searchDiscover(index,query) {
     tokens.info(k).symbol?.toLowerCase()===parts[0].toLowerCase())) : [];
   return {
     markets:exact.length ? exact : index.markets.filter(p=>matches(...related(p),...token(p.base),...token(p.quote),p.venue,p.creator)),
-    sales:index.sales.filter(s=>matches(...related(s),s.symbol,s.mint,s.creator,s.currency,s.upcoming?"upcoming":"live")),
+    sales:index.sales.filter(s=>matches(names.sales,...related(s),s.symbol,s.mint,s.creator,s.currency,s.upcoming?"upcoming":"live")),
     programs:index.programs.filter(p=>matches(...related(p),p.description,p.scope,p.frozen,p.build)),
     proofs:index.proofs.filter(p=>matches(...related(p),p.prover,p.free?"free proof":"bounty proof",p.paid?"paid":"accepted")),
     bounties:index.bounties.filter(b=>matches(...related(b),b.currency,b.sponsor,b.open?"open":b.state)),
@@ -252,10 +253,10 @@ function saleRow(s,index) {
       ${tag(state,state==="Live"?"dc-positive":"")}</div>
     <div class="dc-line dc-details"><span>${s.upcoming?"Opens":"Closes"} ${when}</span>
       <span>${numberFmt.format(s.raised)} / ${numberFmt.format(s.maximum)} ${s.currency}</span></div>
-    <progress aria-label="Presale funding toward hard cap" value="${percent}" max="100"></progress>
+    <progress aria-label="Fair Launch funding toward hard cap" value="${percent}" max="100"></progress>
     <div class="dc-sale-bottom"><a class="dc-related" href="${historyLink(s.creator)}" title="${s.creator}">Creator ${short(s.creator)} ↗</a>
       ${stats?`<span>${stats.launched} launched · ${stats.total} announced</span>`:""}</div>
-    ${s.program?`<div class="dc-association"><span>Sale program</span>${evidence(s,index)}</div>`:""}
+    ${s.program?`<div class="dc-association"><span>Launch program</span>${evidence(s,index)}</div>`:""}
   </div>`;
 }
 
@@ -288,30 +289,30 @@ function bountyRow(b,index) {
 }
 
 function creatorRow(c) {
-  const stats=c.stats;
+  const stats=c.stats, count=stats?.total??c.sales.length;
   const known=[...c.sales.map(s=>s.symbol||s.name),...c.markets.map(p=>p.name)];
   const facts=stats?[[stats.launched,"launched"],[stats.refunding,"refunding"],[stats.cancelled,"cancelled or reclaimed"]]:[];
   return `<div class="dc-item dc-creator">
     <a href="${historyLink(c.id)}" class="dc-line" title="${c.id}"><span>${mark(c.id)}${short(c.id)}</span>History ${arrow}</a>
     <small>${esc(known.slice(0,2).join(" · "))}</small>
-    <div class="dc-details"><span>${stats?text(stats.total,"presale"):text(c.sales.length,"current presale")}</span>
+    <div class="dc-details"><span>${count} ${stats?"":"current "}${count===1?"Fair Launch":names.sales}</span>
       ${facts.map(([n,k])=>`<span>${n} ${k}</span>`).join("")}
       ${c.markets.length?`<span>${text(c.markets.length,"v2 pool")}</span>`:""}</div>
   </div>`;
 }
 
 const limits={markets:5,sales:3,programs:4,proofs:4,bounties:3,creators:3};
-const links={markets:["/#pairs","All pairs"],sales:["/presales","All presales"],programs:["/proofs","Directory"],
+const links={markets:["/#pairs","All pairs"],sales:["/presales","View all"],programs:["/proofs","Directory"],
   proofs:["/proofs","Proofs"],bounties:["/bounties","View vaults"]};
-const titles={markets:"Trending markets",sales:"Live & upcoming",programs:"Program checks",
+const titles={markets:"Trending markets",sales:names.sales,programs:"Program checks",
   proofs:"Recent proofs",bounties:"Bounties",creators:"Creator history"};
 const tips={
   markets:"Ranked by reported 24h USD volume. ≥ marks partial volume. Program proofs apply to specific statements. They do not certify a token or pool.",
-  sales:"Times are local. A presale’s program evidence covers individual claims about its rules.",
+  sales:"Times are local. Proofs cover specific rules of the launch program.",
   programs:"Account reads reflect the last Directory scan. Proof counts are distinct statements by level.",
   proofs:"Accepted submissions can cover the same statement. Open a receipt to inspect its assumptions.",
   bounties:"Vault rewards are shown before fees. Check the vault for current submission terms.",
-  creators:"Track records follow wallet addresses. Open History for full presale outcomes.",
+  creators:"Track records follow wallet addresses. Open History for past Fair Launch outcomes.",
 };
 const heading=(id,label)=>{
   const link=links[id];
@@ -330,12 +331,12 @@ function section(id,all,index,opts,feeds) {
   const showing=rows.slice(0,overview?limits[id]:opts.limit);
   const header=heading(id,title);
   const status=!rows.length?(pending?"Loading…":failed?"Feed unavailable. Try Refresh.":partial?"Some records are unavailable.":
-    filtered?"No matches in this category.":id==="sales"?"No live or upcoming presales.":"Nothing indexed yet."):"";
+    filtered?"No matches in this category.":id==="sales"?"No live or upcoming Fair Launches.":"Nothing indexed yet."):"";
   const titleRow=id==="markets" && rows.length?
     '<div class="dc-market dc-caption"><span></span><span>Pair</span><span>Price · 24h</span><span>24h vol.</span><span>Program proofs</span></div>':"";
   const draw={markets:marketRow,sales:saleRow,programs:programRow,proofs:proofRow,bounties:bountyRow,creators:creatorRow}[id];
   const body=showing.map(row=>draw(row,index,rows[0]?.volume)).join("");
-  const rest=all.length>showing.length?(overview?more(id,`View all ${all.length} ${names[id].toLowerCase()}`):
+  const rest=all.length>showing.length?(overview?more(id,`View all ${all.length} ${categoryName(id)}`):
     '<button type="button" class="dc-more" data-more>Show more</button>'):"";
   return `<section class="dc-panel dc-${id}">
     ${header}${titleRow}${body}${rest}
@@ -346,14 +347,14 @@ function section(id,all,index,opts,feeds) {
 
 const shell=`<header class="dc-header">
   <div><h1 id="discoverTitle">Discover</h1>
-    <p>Explore Solana markets and inspect the programs behind them.</p></div>
+    <p>Find markets and Fair Launches on Solana. Check the programs behind them.</p></div>
   <button type="button" class="dc-sync" data-refresh>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10a9 9 0 1 0-2.4 8M21 4v6h-6"/></svg>
     Refresh</button>
 </header>
 <div class="dc-search" role="search">
   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg>
-  <input type="search" aria-label="Search tokens, presales, programs, proofs, bounties or creators"
+  <input type="search" aria-label="Search tokens, Fair Launches, programs, proofs, bounties or creators"
     placeholder="Search by name or address" autocomplete="off" maxlength="160" spellcheck="false">
   <kbd aria-hidden="true">/</kbd><button type="button" hidden data-discover-clear>Clear</button>
 </div>
@@ -395,7 +396,7 @@ export function setupDiscover({root,markets,legacyProgram,read=readPublic}) {
     const total=sections.reduce((n,k)=>n+filtered[k].length,0);
     const missing=["markets",...Object.keys(feeds)].filter(k=>results[k]===null || results[k]?.partial);
     let status=querying?(busy.size?"Searching available records…":total?text(total,"result"):"No matching results."):"";
-    if(missing.length)status+=(status?" · ":"")+"Incomplete data for "+missing.map(k=>names[k].toLowerCase()).join(", ")+".";
+    if(missing.length)status+=(status?" · ":"")+"Incomplete data for "+missing.map(categoryName).join(", ")+".";
     get(".dc-feedback").textContent=status;
     const content=sections.map(k=>section(k,filtered[k],index,opts,results)).join("") ||
       `<div class="dc-panel dc-zero">${busy.size?"Checking the indexes…":"Try a mint, program address or fewer words."}</div>`;

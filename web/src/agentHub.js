@@ -4,7 +4,7 @@ const servers = [
     id: "lean", name: "Lean MCP", topic: "All tools",
     icon: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
     prompt: "Use Lean MCP to inspect get_amm_proofs. Pick one reserve claim, explain what it proves and what it leaves open, then list any open proof bounties. Read only.",
-    description: "One connection covers program proofs, bounties, swaps, liquidity, token launches, presales and the public validator. The other tabs show the specialist connections.",
+    description: "One connection covers program proofs, bounties, swaps, liquidity, Fair Launch and the public validator. The other tabs show the specialist connections.",
     link: "https://leanclient.app/docs#agents", label: "Open the project guide",
     notes: `<li><strong>Proofs.</strong> Browse <code>list_programs</code>, inspect <code>get_program_proofs</code> by address or use <code>get_amm_proofs</code> for AMM v2 claims and replay steps. Pass <code>compiled-swap-covered</code> to inspect the vault check before a swap or <code>source-solvent</code> to see the assumptions for a sequence of operations.</li>
       <li><strong>Check your requirements.</strong> Use <code>evaluate_program</code> with a mainnet address. Require frozen code, a matching hash or exact statement receipts. Review each condition and stop on unmet or unknown. <a href="https://leanclient.app/docs#check-requirements">See an example</a>.</li>
@@ -16,7 +16,7 @@ const servers = [
       <li><strong>Watch a market.</strong> Use <code>monitor_markets</code> with a pool, its ordered mints and your price, reserve or fee limits. Use <code>screen_programs</code> for up to four program addresses and required proof hashes. Each call checks once. Schedule repeats in your own client.</li>
       <li><strong>Review first.</strong> Stop on missing evidence. Request a fresh quote before preparing an unsigned instruction. Check its accounts, fees and minimum output in your wallet. Only you can approve a signature.</li>
       <li><strong>Markets.</strong> Try <code>list_new_pairs</code>, <code>get_token</code> and <code>quote_route</code>. Use <code>amm_about</code> for the supported programs and units.</li>
-      <li><strong>Presales.</strong> Call <code>list_presales</code> or <code>plan_presale</code>. Use <code>launch_about</code> and <code>replay_proofs</code> for the launch programs.</li>
+      <li><strong>Fair Launch.</strong> Browse sales with <code>list_presales</code>, inspect one with <code>check_presale</code> or draft your own with <code>plan_presale</code>. Use <code>launch_about</code> and <code>replay_proofs</code> for the launch programs.</li>
       <li><strong>Validator.</strong> Read <code>get_validator_status</code> to compare local replay with mainnet votes. Get a non-voting setup plan with <code>plan_validator_setup</code>. Run it on your own Linux machine. The tool never starts a process or handles keys.</li>`
   },
   {
@@ -30,14 +30,14 @@ const servers = [
       <li>Use <code>preview_v2_launch</code> to model a curve or <code>preview_v2_pool</code> to preview a pool. Check an existing position with <code>get_v2_position</code> before quoting changes.</li>`,
   },
   {
-    id: "launch", name: "Lean Launch", topic: "Presales &amp; claims",
+    id: "launch", name: "Fair Launch", topic: "Sales &amp; claims",
     icon: '<path d="M4 16h17l-3 4H7l-3-4ZM12 15V3l7 10h-7m-3-6-5 6h5V7Z"/>',
-    prompt: "Use lean-launch to list open mainnet presales. If one is open, call check_presale and explain its SOL fee, wallet limit, refund terms and liquidity controls. Read only.",
-    description: "Check presale terms and preview a draft. Your wallet can review purchases, claims or refunds when the sale allows them.",
-    link: "https://launch.leanclient.app/agents", label: "Lean Launch guide",
+    prompt: "Use lean-launch to call list_presales for open mainnet sales. If one is open, use check_presale to show its mint, creator, cap, wallet limit and deadline. Explain when I can claim tokens or a refund. Read only.",
+    description: "Review a Fair Launch before contributing or preview your own sale. Your agent can prepare unsigned transactions for wallet review.",
+    link: "https://launch.leanclient.app/agents", label: "Fair Launch guide",
     notes: `<li>Call <code>list_presales</code> and <code>check_presale</code> for timing, amounts, allocations and liquidity terms. Use <code>my_presales</code> with a public wallet address to check receipts.</li>
       <li><code>plan_presale</code> returns an editable draft. Check <code>wallet_cap_available</code> for your venue. If <code>preview_only</code> is true, keep the requested cap and stop before <code>build_announce</code>.</li>
-      <li>Depending on the phase, <code>build_buy</code>, <code>build_claim</code> or <code>build_refund</code> prepares transactions for your wallet. Verify the presale, recipients and amounts.</li>
+      <li>Depending on the phase, <code>build_buy</code>, <code>build_claim</code> or <code>build_refund</code> prepares transactions for your wallet. Verify the sale address, recipients and amounts.</li>
       <li>Use <code>check_programs</code> to compare deployed builds and <code>proof_status</code> to see which rules have proofs. The <a href="https://github.com/Lean-Client/lean-launch/tree/9231d71042cae8c4586c273b9d31e4a84dc074d7#proof-coverage">v5 source proofs</a> cover selected Finalize and LockLp checks. Look for <code>source_evidence</code> on the matching build. For a capped sale, check <code>wallet_cap_evidence</code> and call <code>replay_proofs</code> with <code>family</code> set to <code>wallet_caps</code>. These <a href="https://github.com/Lean-Client/lean-launch/blob/d1f734fc6d56d65f69fb7c0903a5fdebee45205d/CAPPED.md#what-the-capped-proofs-cover">separate proofs</a> cover deposits, settlement and LP custody. Both replays check source code.</li>`,
   },
   {
@@ -98,7 +98,7 @@ export function agentHub(useV2) {
       <div>
         <div class="agent-kicker"><span aria-hidden="true">&gt;_</span> Model Context Protocol</div>
         <h1>Lean MCP</h1>
-        <p>One connection for proofs, markets, presales and the validator. Explore without a wallet.</p>
+        <p>One connection for proofs, markets, Fair Launch and the validator. Explore without a wallet.</p>
       </div>
       ${illustration}
     </div>

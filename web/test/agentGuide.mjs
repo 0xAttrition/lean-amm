@@ -21,8 +21,9 @@ export async function checkAgentGuide(page, base, v2) {
       const nav = document.querySelector(".tabs");
       const agents = nav.querySelector(".lc-more").offsetWidth ?
         nav.querySelector('.lc-more a[href="/agents"]') : nav.querySelector('[data-view="agents"]');
-      const right = agents.getBoundingClientRect().right;
-      return right > 0 && right <= nav.getBoundingClientRect().right + 1 &&
+      const {left, right, width, top, bottom} = agents.getBoundingClientRect();
+      return left >= 0 && width > 0 && right <= innerWidth + 1 && top >= 0 && bottom <= innerHeight &&
+        agents.contains(document.elementFromPoint((left+right)/2,(top+bottom)/2)) &&
         document.documentElement.scrollWidth <= innerWidth;
     }), "Agents layout at " + width);
     if(compact)await page.keyboard.press("Escape");

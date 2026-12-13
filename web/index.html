@@ -18,32 +18,25 @@
 <link rel="stylesheet" href="trading.css">
 <link rel="stylesheet" href="verification.css">
 <link rel="stylesheet" href="portfolio.css">
+<link rel="stylesheet" href="navigation.css">
 </head>
 <body>
 <a class="skip" href="#main" id="skip">Skip to content</a>
 <header class="nav" id="nav">
   <div class="wrap">
     <a class="brand" href="#swap" aria-label="Lean AMM home"><img src="logo.svg" alt="" width="33" height="33"><span>Lean AMM</span></a>
-    <nav class="tabs" aria-label="Main">
+    <nav class="tabs" data-main-nav aria-label="Main">
       <a href="#swap" data-view="swap">Swap</a>
       <a href="https://leanclient.app/discover" data-view="discover">Discover</a>
-      <a href="#pairs" data-view="pairs" aria-label="New pairs"><span>New&nbsp;</span><span>pairs</span></a>
-      <a href="#pools" data-view="pools">Pools</a>
-      <a href="#portfolio" data-view="portfolio">Portfolio</a>
-      <a href="#stake" data-view="stake">Stake</a>
-      <a href="#launch" data-view="launch">Launch</a>
-      <a href="https://launch.leanclient.app/">Presales</a>
-      <a href="/agents" data-view="agents">Agents</a>
-      <a href="/docs" data-view="docs">Docs</a>
+      <a href="https://launch.leanclient.app/" data-view="presales" class="nav-fair"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M2 18h20M5 21h14M6 15a6 6 0 0 1 12 0M12 2v3M3 6l2 2m16-2-2 2M2 13h1m18 0h1"/></svg>Fair Launch</a>
+      <a href="https://proofs.leanclient.app/" data-view="proofs">Proofs</a>
+      <a href="#portfolio" data-view="portfolio" class="nav-account">Portfolio</a>
       <details class="lc-more">
-        <summary>More <span aria-hidden="true">⌄</span></summary>
-        <div>
-          <a href="https://leanclient.app/discover">Discover</a>
-          <a href="#stake">Stake SOL</a>
-          <a href="https://launch.leanclient.app/">Presales ↗</a>
-          <a href="https://proofs.leanclient.app/">Proofs ↗</a>
-          <a href="/agents">Agents</a>
-          <a href="/docs">Docs</a>
+        <summary>More <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <div class="nav-drawer">
+          <a href="#portfolio" data-view="portfolio" class="nav-account-small"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M3 6h17v14H3zM3 6l13-4v4m5 6h-6v4h6z"/></svg>Portfolio</a>
+          <section aria-label="Markets"><b>Markets</b><a href="#pairs" data-view="pairs"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M3 4v16h18M7 14l4-5 4 3 6-8M17 4h4v4"/></svg>New pairs</a><a href="#pools" data-view="pools"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M4 11c0-2 3-6 5-9 2 3 5 7 5 9a5 5 0 1 1-10 0Zm10 9a4 4 0 0 0 6-4c0-2-2-5-3-7"/></svg>Pools</a><a href="#stake" data-view="stake"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4"/></svg>Stake SOL</a><a href="https://leanclient.app/node" data-view="node"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M3 3h18v7H3zM3 14h18v7H3zM7 6.5h1M7 17.5h1"/></svg>Validator</a></section>
+          <section aria-label="Build"><b>Build</b><a href="#launch" data-view="launch"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Launch</a><a href="https://leanclient.app/bounties" data-view="bounties"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M7 3h10v6a5 5 0 0 1-10 0V3Zm0 2H3v3c0 2 2 3 4 3m10-6h4v3c0 2-2 3-4 3m-5 3v6m-4 1h8"/></svg>Bounties</a><a href="/agents" data-view="agents"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M4 6h16v14H4zM12 2v4M8 11v2m8-2v2m-6 4h4"/></svg>Agents</a><a href="/docs" data-view="docs"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M6 4a3 3 0 0 1 3-2h10v18H9a3 3 0 0 1-3-3V4Zm0 13a3 3 0 0 1 3-3h10M10 7h5"/></svg>Docs</a></section>
         </div>
       </details>
     </nav>
@@ -75,7 +68,7 @@
         <p>Compare quotes across Lean pools and Jupiter. Check your route and minimum received before signing.</p>
         <div class="lc-links">
           <a href="#pairs">Explore pairs <span aria-hidden="true">→</span></a>
-          <a href="#launch">Launch a token <span aria-hidden="true">↗</span></a>
+          <a href="https://launch.leanclient.app/">Fair Launches <span aria-hidden="true">→</span></a>
         </div>
       </div>
       <div class="card swap" id="swapCard">
@@ -121,6 +114,38 @@
         <div class="feed-head"><h2>On the launchpad</h2><a href="#launch">All launches →</a></div>
         <div class="feed" id="stripFeed"></div>
       </div>
+      <section class="lc-presales card" id="lcPresales" aria-labelledby="lc-sale-title">
+        <div class="fair-intro">
+          <svg class="fair-landmark" aria-hidden="true" width="156" height="110" viewBox="0 0 104 74" shape-rendering="crispEdges">
+            <path fill="#ffba29" d="M52 8h14v2h6v3h4v4h3v6h2v14h-2v6h-3v4h-4v3h-6v2H52v-2h-6v-3h-4v-4h-3v-6h-2V23h2v-6h3v-4h4v-3h6z"/>
+            <path fill="#ffdc69" d="M52 8h14v2h6v3h4v4h3v5H39v-5h3v-4h4v-3h6zm-15 16h44v5H37zm1 8h42v2H38z"/>
+            <path fill="#93caff" d="M54 43h8v-3h8v-4h7v-4h6v3h6v5h6v3h4v3H54zM2 39h6v-4h6v-4h7v-3h8v4h7v5h7v5H2z"/>
+            <path fill="#c8eaff" d="M5 37h3v-2h6v-4h7v-3h8v3h-5v2h-5v3h-9v1zm58 3h7v-4h7v-4h6v2h-4v4h-6v2z"/>
+            <path fill="#5175dc" d="M10 18h5v2h3v2h2v-2h3v-2h5v2h-4v2h-3v3h-4v-3h-3v-2h-4zM81 11h4v2h4v-2h4v2h-3v2h-6v-2h-3z"/>
+            <path fill="#2448d8" d="M27 50v-5h5V34h1V20h-4v-4h4v-6h-2V8h3V6h4V4h1V1h2v3h2v2h3v2h3v2h-2v6h4v4h-4v14h2v11h5v5z"/>
+            <path fill="#487aff" d="M31 20h13v4H31zm3-12h3V6h5v2h3v2H34zM32 34h15v9H32z"/>
+            <path fill="#faffff" d="M35 10h10v6H35zm0 14h10v7H35zm-1 10h12v6H34zm-1 9h13v5H33z"/>
+            <path fill="#ffab15" d="M36 11h7v5h-7zM34 31h12v3H34zm-1 9h14v3H33z"/>
+            <path fill="#133592" d="M40 25h2v4h-2zm0 11h2v3h-2zm-2 9h5v5h-5zM12 55v-4h6v-4h5v-3h5v4h21v-3h7v4h8v3h5v3z"/>
+            <path fill="#44caba" d="M13 51h5v-4h5v-3h5v4h21v-3h7v4h8v3h-9v-2H24v3H13z"/>
+            <path fill="#3154ed" d="M1 54h98v3h-8v3H20v-2H1zm11 8h28v3H12zm33 0h41v3H45zm-23 5h38v2H22zm46 0h9v2h-9zm-29 4h21v2H39z"/>
+            <path fill="#66baff" d="M4 54h33v2H4zm39 1h9v2h-9zm23-1h32v2H66zM24 58h20v2H24zm25 4h28v2H49zm-30 1h12v2H19z"/>
+            <path fill="#ffcc55" d="M53 54h12v3H53zm2 4h10v2H55zm5 4h7v2h-7z"/>
+          </svg>
+          <div class="fair-copy">
+            <h2 id="lc-sale-title">Fair Launches</h2>
+            <p>Everyone pays the same final price. If the raise falls short of its minimum, contributors can claim a full refund.</p>
+          </div>
+          <div class="fair-actions">
+            <a class="act primary" href="https://launch.leanclient.app/">Browse launches <span aria-hidden="true">→</span></a>
+            <a class="act" href="https://launch.leanclient.app/new">Create a Fair Launch</a>
+          </div>
+        </div>
+        <div class="fair-feed">
+          <div id="lcSaleStatus" role="status">Checking Fair Launches…</div>
+          <div id="lcSales"></div>
+        </div>
+      </section>
       <section class="lc-markets" aria-labelledby="lc-title" id="lcMarkets">
         <div class="lc-titlebar">
           <h2 id="lc-title">Markets</h2>
@@ -132,7 +157,7 @@
         </div>
         <form role="search" class="home-search" id="homeSearch">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-          <input type="search" aria-label="Search markets, programs, presales and proofs" maxlength="100" id="homeQuery" placeholder="Token, program, proof or wallet" autocomplete="off">
+          <input type="search" aria-label="Search markets, programs, Fair Launches and proofs" maxlength="100" id="homeQuery" placeholder="Token, program or wallet" autocomplete="off">
           <button type="submit">Discover →</button>
         </form>
         <div class="card lc-list">
@@ -140,30 +165,6 @@
           <div id="lcRows"><div class="lc-load" role="status">Reading market data…</div></div>
         </div>
         <p class="lc-caption">Estimates in USD. ≥ marks a lower bound. Check the mint before trading.</p>
-      </section>
-      <section class="lc-presales" id="lcPresales" aria-labelledby="lc-sale-title">
-        <div class="lc-titlebar">
-          <h2 id="lc-sale-title">Presales</h2>
-          <a class="lc-all" href="https://launch.leanclient.app/">All presales <span aria-hidden="true">↗</span></a>
-        </div>
-        <div class="card lc-list">
-          <div id="lcSales"></div>
-          <div class="lc-sale-intro">
-            <svg aria-hidden="true" width="64" height="54" viewBox="0 0 64 54" shape-rendering="crispEdges">
-              <path fill="#99c9ff" d="M2 44h8v-2h42v2h10v4h-8v2H12v-2H2z"/>
-              <path fill="#2241cb" d="M9 36h12v10H9zm18-7h12v17H27zm18-9h12v26H45z"/>
-              <path fill="#699aff" d="M9 36h8v8H9zm18-7h8v15h-8zm18-9h8v24h-8z"/>
-              <path fill="#ffab19" d="M16 4h12v2h4v4h2v10h-2v4h-4v2H16v-2h-4v-4h-2V10h2V6h4z"/>
-              <path fill="#ffd04d" d="M16 4h10v2h4v4h2v8h-2v4h-4v2H16v-2h-4v-4h-2v-8h2V6h4z"/>
-              <path fill="#fff3bb" d="M16 6h10v2h-8v2h-2v4h-2v-4h2zM47 3h3v4h4v3h-4v4h-3v-4h-4V7h4z"/>
-              <path fill="#db7802" d="M20 10h4v8h4v2h-8z"/>
-            </svg>
-            <div><h3 id="lcSaleStatus">Explore Lean Launch</h3>
-              <p>Set a funding goal and a per-wallet limit. Everyone buys at the same final price.</p>
-            </div>
-            <a class="act primary" href="https://launch.leanclient.app/new">Create a presale <span aria-hidden="true">↗</span></a>
-          </div>
-        </div>
       </section>
       <section class="lc-guide" aria-labelledby="lc-more">
         <div class="lc-titlebar"><h2 id="lc-more">Explore Lean Client</h2><a class="lc-all" href="https://leanclient.app/docs">Project docs <span aria-hidden="true">→</span></a></div>
@@ -178,7 +179,7 @@
               <path fill="#5892ff" d="M12 36h20v4H12z"/>
             </svg>
             <h3>Connect to Lean MCP <span aria-hidden="true">→</span></h3>
-            <p>Explore program proofs, find bounties, check presales and compare swaps with one connection.</p>
+            <p>Check proofs, find bounties, track Fair Launches and compare swaps from your agent.</p>
           </a>
           <a href="#launch">
             <svg aria-hidden="true" width="44" height="40" viewBox="0 0 44 40" shape-rendering="crispEdges">
@@ -188,7 +189,7 @@
               <path fill="#ffb32d" d="M22 2h10v2h4v2H22zM4 24h36v2H4z"/>
             </svg>
             <h3>Launch a token <span aria-hidden="true">↗</span></h3>
-            <p>Choose a quote token and curve, then open a single-sided pool on Lean AMM.</p>
+            <p>Raise funds in a Fair Launch or start trading right away in an instant pool.</p>
           </a>
           <a href="#stake">
             <svg aria-hidden="true" viewBox="0 0 44 40" width="44" height="40" shape-rendering="crispEdges">
@@ -364,22 +365,28 @@
   </section>
   <!-- ======================= launch ======================= -->
   <section class="view" id="view-launch" hidden>
-    <div class="feed-head">
-      <div><h2>Launchpad</h2><p>Choose how your token starts trading. You can preview both paths before connecting a wallet.</p></div>
+    <div class="feed-head launch-head">
+      <div>
+        <h1>Launch a token</h1>
+        <p>Raise funds first or open a pool immediately. Preview either path before connecting a wallet.</p>
+      </div>
+      <a href="https://launch.leanclient.app/">Browse Fair Launches <span aria-hidden="true">→</span></a>
     </div>
     <div class="launch-paths" aria-label="Launch options">
-      <button type="button" class="launch-path" id="newToken">
-        <span class="path-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 20V4m0 16h16M7 16c7 0 11-4 11-12m-4 4 4-4 3 4"/></svg></span>
-        <span class="path-title">Instant pool</span>
-        <span class="path-copy" id="standardCopy">Create a token and start trading against lSOL. The current v1 curve uses your token supply with no initial lSOL deposit.</span>
-        <span class="path-action">Configure pool →</span>
-      </button>
       <a class="launch-path" id="presalePath" href="https://launch.leanclient.app/">
-        <span class="path-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg></span>
-        <span class="path-title">Presale</span>
-        <span class="path-copy">Set the raise target and wallet limit. Everyone pays one final price. Buyers can claim a full refund if the minimum is missed.</span>
-        <span class="path-action">Plan a presale →</span>
+        <span class="path-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 17h18l-3 4H6l-3-4zm9 0V3l8 10h-8M9 7l-6 7h6z"/></svg></span>
+        <span class="path-name"><span class="path-kicker">Raise before trading</span>
+          <span class="path-title">Fair Launch</span></span>
+        <span class="path-copy">Set a funding goal, a time window and an optional wallet limit. Everyone pays one final price. If the minimum is missed, buyers can claim a full refund.</span>
+        <span class="path-action">Plan a Fair Launch <span aria-hidden="true">→</span></span>
       </a>
+      <button type="button" class="launch-path" id="newToken">
+        <span class="path-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 20V4m0 16h16M7 16c7 0 11-4 11-12m-4 4 4-4 3 4"/></svg></span>
+        <span class="path-name"><span class="path-kicker">Trade immediately</span>
+          <span class="path-title">Instant pool</span></span>
+        <span class="path-copy" id="standardCopy">Create a token and start trading against lSOL. The current v1 curve uses your token supply with no initial lSOL deposit.</span>
+        <span class="path-action">Configure pool <span aria-hidden="true">→</span></span>
+      </button>
     </div>
     <div class="feed-head sort-launch">
       <h3>Live launches</h3>
@@ -515,7 +522,7 @@
       <a href="https://leanclient.app/#swap">Swap</a>
       <a href="https://leanclient.app/pairs">New pairs</a>
       <a href="https://leanclient.app/#launch">Launchpad</a>
-      <a href="https://launch.leanclient.app/">Presales ↗</a>
+      <a href="https://launch.leanclient.app/">Fair Launches ↗</a>
       <a href="https://leanclient.app/#stake">Stake SOL</a>
     </nav>
     <nav aria-label="Developers">

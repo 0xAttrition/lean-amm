@@ -1,0 +1,70 @@
+/* Primary navigation shared by the app, guides and Fair Launch pages. */
+#nav .tabs[data-main-nav] {
+  --nav-tint:color-mix(in srgb,var(--accent) 9%,var(--paper));
+  position:relative;display:flex;align-items:center;justify-content:flex-start;overflow:visible;
+  flex-wrap:nowrap;gap:clamp(14px,1.75vw,26px);margin:0 auto 0 clamp(6px,1.6vw,24px);
+  font-size:15px;letter-spacing:-.012em;
+}
+#nav [data-main-nav]>a,#nav [data-main-nav] .lc-more summary {
+  display:inline-flex;align-items:center;gap:5px;min-height:46px;height:auto;margin:0;
+  padding:0;font:inherit;font-weight:550;letter-spacing:inherit;line-height:1.25;color:var(--ink-2);
+  cursor:pointer;position:relative;text-decoration:none;list-style:none;white-space:nowrap;
+}
+#nav [data-main-nav]>a[aria-current], #nav [data-main-nav]>a:hover,
+#nav [data-main-nav] .lc-more:is(:hover,[open],:has([aria-current])) summary {color:var(--accent)}
+#nav [data-main-nav]>a[aria-current]::after {bottom:1px;left:0;right:0;content:"";height:2px;position:absolute;background:var(--accent);border-radius:10px}
+#nav [data-main-nav]>a.nav-fair {
+  min-height:36px;padding:0 12px;border-radius:11px;background:var(--nav-tint);
+  color:var(--accent);font-weight:650;gap:7px
+}
+#nav [data-main-nav]>a.nav-fair:is([aria-current],:hover) {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 32%,transparent)}
+#nav [data-main-nav]>a.nav-fair::after,#nav [data-main-nav] .lc-more a::after {display:none}
+#nav [data-main-nav] .lc-more {display:block;position:relative;font:inherit;text-align:left}
+#nav [data-main-nav] summary::-webkit-details-marker {display:none}
+#nav [data-main-nav] .lc-more[open] summary svg {transform:rotate(180deg)}
+#nav [data-main-nav] .nav-drawer {
+  display:grid;grid-template-columns:1fr 1fr;column-gap:12px;position:absolute;z-index:80;top:calc(100% + 6px);right:-18px;
+  width:360px;max-height:calc(100dvh - 122px);overflow-y:auto;overscroll-behavior:contain;
+  padding:12px;border-radius:18px;border:1px solid var(--paper-3);background:var(--paper);
+  box-shadow:0 16px 54px #071d4821,0 3px 9px #071d480b
+}
+#nav .nav-drawer section {display:block;margin:0;padding:0;min-width:0}
+#nav .nav-drawer section+section {border-left:1px solid var(--paper-3);padding-left:10px}
+#nav .nav-drawer b {display:block;color:var(--ink-3);font-size:11px;letter-spacing:.1em;font-weight:600;text-transform:uppercase;padding:5px 10px 7px}
+#nav [data-main-nav] .nav-drawer a {
+  display:flex;justify-content:flex-start;align-items:center;gap:10px;min-height:43px;height:auto;padding:7px 10px;
+  text-decoration:none;color:var(--ink);font-size:14px;font-weight:530;border-radius:10px;line-height:1.25;white-space:nowrap
+}
+#nav .nav-drawer svg {color:var(--ink-3);flex:none}
+#nav [data-main-nav] .nav-drawer a:is(:hover,[aria-current],:focus-visible) {color:var(--accent);background:var(--nav-tint)}
+#nav [data-main-nav] .nav-drawer a:is(:hover,[aria-current]) svg {color:var(--accent)}
+#nav [data-main-nav] .nav-drawer .nav-account-small {display:none}
+@media(min-width:981px) and (max-width:1120px){
+  #nav .tabs[data-main-nav] {font-size:14px;margin-left:0;gap:13px}
+}
+@media(max-width:980px){
+  #nav .wrap {flex-wrap:wrap;min-height:0;height:auto;gap:0 10px;padding-top:9px}
+  #nav .tabs[data-main-nav] {order:3;flex:1 0 100%;width:100%;height:52px;justify-content:space-between;gap:7px;margin:0}
+  #nav [data-main-nav] .lc-more {position:static}
+  #nav [data-main-nav] .nav-drawer {right:0;top:100%;width:min(100%,360px)}
+}
+@media(max-width:640px){
+  #nav .tabs[data-main-nav] {font-size:14px;height:48px}
+  #nav .tabs[data-main-nav]>a.nav-account {display:none}
+  #nav [data-main-nav] .nav-drawer .nav-account-small {display:flex;grid-column:1/-1;background:var(--nav-tint);color:var(--accent);margin-bottom:9px}
+  #nav [data-main-nav]>a.nav-fair {min-height:32px;padding:0 9px;border-radius:9px;gap:5px}
+}
+@media(max-width:480px){
+  #nav .tabs[data-main-nav] {font-size:13px;gap:4px}
+  #nav [data-main-nav] .lc-more summary {gap:2px}
+}
+@media(max-width:400px){
+  #nav [data-main-nav]>a.nav-fair svg {display:none}
+  #nav .nav-drawer section+section {padding-left:6px}
+  #nav [data-main-nav] .nav-drawer {padding:9px;column-gap:6px}
+  #nav [data-main-nav] .nav-drawer a {padding:7px 6px;gap:7px;font-size:13px}
+}
+@media(max-width:355px){
+  #nav .tabs[data-main-nav] {font-size:12px}
+  #nav [data-main-nav]>a.nav-fair {padding-inline:6px}
+}

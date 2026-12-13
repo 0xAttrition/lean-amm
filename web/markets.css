@@ -521,3 +521,112 @@ html[data-client] .nav .tabs {gap:clamp(10px,1.4vw,22px)}
   .nav .tabs,html[data-client] .nav .tabs {gap:8px}
   .nav .tabs>a,html[data-client] .nav .tabs>a {font-size:13px}
 }
+
+/* The launch summary shares the market list's surface and keyboard affordances. */
+#lcPresales{margin-top:24px;border-radius:20px;overflow:hidden}
+#lcPresales .fair-intro{
+  display:grid;grid-template-columns:clamp(112px,13vw,156px) minmax(0,1fr) auto;
+  align-items:center;gap:clamp(20px,2.6vw,36px);padding:22px clamp(22px,3.1vw,40px);
+  background:linear-gradient(106deg,var(--tint),var(--paper) 69%)
+}
+#lcPresales .fair-landmark{width:100%;height:auto}
+#lcPresales .fair-copy h2{font-size:clamp(26px,2.7vw,35px);letter-spacing:-.04em}
+#lcPresales .fair-copy p{margin-top:8px;color:var(--ink-2);font-size:15px;line-height:1.5;max-width:56ch;text-wrap:pretty}
+#lcPresales .fair-actions{display:flex;gap:10px;align-items:center}
+#lcPresales .fair-actions .act{min-height:46px}
+#lcPresales .fair-actions span,.launch-head a span,.path-action>span{font:500 19px/1 system-ui}
+#lcPresales .fair-feed{border-top:1px solid var(--paper-3)}
+#lcSaleStatus{font:520 14px/1.4 var(--sans);letter-spacing:0;color:var(--ink-3);padding:13px 26px}
+#lcPresales .fair-feed:has(.lc-sale) #lcSaleStatus{font-weight:640;color:var(--ink-2);background:var(--paper-2)}
+#lcSales .lc-sale{border-bottom:0;border-top:1px solid var(--paper-3);padding-block:18px}
+#lcSales .lc-sale:focus-visible{outline-offset:-3px}
+#lcSales .lc-sale>span:nth-child(3){font-variant-numeric:tabular-nums;gap:8px}
+#lcSales .lc-sale small{font-weight:500}
+#lcSales progress{height:6px}
+:root[data-client] #lcMarkets{display:grid}
+#lcMarkets{grid-template-columns:minmax(0,1fr);gap:15px}
+#lcMarkets :is(.lc-titlebar,.home-search,.lc-caption){margin:0}
+#lcMarkets .home-search{padding:5px 6px 5px 15px;gap:8px;border-radius:14px}
+#lcMarkets .home-search:focus-within{box-shadow:0 0 0 3px var(--tint)}
+#lcMarkets #homeQuery{background:transparent;border:0;box-shadow:none;padding:8px 0;appearance:none}
+#lcMarkets .home-search button{min-height:40px}
+#lcMarkets .home-search button:hover{background:var(--tint)}
+#lcMarkets .lc-caption{margin-top:-5px}
+@media(min-width:1024px){
+  #lcMarkets{grid-template-columns:minmax(0,1fr) minmax(350px,40%);gap:18px 30px}
+  #lcMarkets .lc-titlebar .lc-all{margin-left:6px}
+  #lcMarkets :is(.lc-caption,.lc-list){grid-column:1/-1}
+}
+@media(max-width:1120px){
+  #lcPresales .fair-actions{display:grid;gap:7px}
+  #lcPresales .fair-actions .act{min-height:43px}
+}
+@media(max-width:780px){
+  #lcPresales{margin-top:18px;border-radius:16px}
+  #lcPresales .fair-intro{grid-template-columns:clamp(76px,18vw,116px) minmax(0,1fr);padding:18px;gap:16px}
+  #lcPresales .fair-actions{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #lcPresales .fair-actions .act{white-space:normal;text-align:center;padding:9px;gap:6px;min-height:44px}
+  #lcPresales .fair-copy p{font-size:14px}
+  #lcSaleStatus{font-size:13px;padding:12px 18px}
+  #lcSales .lc-sale{padding:16px 18px}
+  #lcMarkets{gap:12px}
+}
+@media(max-width:540px){
+  #lcPresales .fair-intro{grid-template-columns:1fr 70px;gap:14px;padding:12px 16px 16px;background:linear-gradient(160deg,var(--tint),var(--paper))}
+  #lcPresales .fair-landmark{grid-area:1/2}
+  #lcPresales .fair-copy{display:contents}
+  #lcPresales .fair-copy h2{grid-area:1/1;font-size:24px}
+  #lcPresales .fair-copy p{grid-column:1/-1;margin-top:-7px}
+  #lcPresales .fair-actions .act{font-size:13px;padding-inline:5px}
+  #lcPresales .fair-actions span{display:none}
+  #lcSaleStatus{padding:12px 16px}
+  #lcSales .lc-sale{padding:14px 16px}
+  #lcMarkets .home-search{padding-left:11px}
+}
+@media(max-width:380px){
+  #lcPresales .fair-actions{grid-template-columns:1fr}
+  #lcPresales .fair-intro{grid-template-columns:1fr 56px;gap:12px}
+  #lcPresales .fair-copy h2{font-size:22px}
+}
+
+/* The two paths preview the choice before the creation form opens. */
+#view-launch .launch-head{margin:12px 0 26px;align-items:flex-end}
+#view-launch .launch-head p{max-width:64ch;text-wrap:pretty}
+#view-launch .launch-head a,.launch-path .path-action{display:inline-flex;align-items:center;gap:9px;font-size:15px}
+#view-launch .launch-path{padding:clamp(22px,2.7vw,34px);gap:18px 15px;border-radius:20px;align-self:stretch}
+#view-launch .path-name{display:grid;gap:5px}
+#view-launch .path-kicker{font:570 14px/1.25 var(--sans);color:var(--ink-3)}
+#view-launch .path-title{font-size:clamp(26px,2.5vw,32px);letter-spacing:-.04em}
+#view-launch .path-icon{width:54px;height:54px;border-radius:15px}
+#view-launch .path-icon svg{width:28px;height:28px}
+#view-launch .path-copy{line-height:1.6;max-width:54ch;font-size:16px}
+#view-launch .path-action{width:fit-content;justify-content:center;padding:11px 16px;min-height:44px;border-radius:11px}
+#view-launch #presalePath{background:linear-gradient(118deg,#1339d5,#2855ee);color:white;border-color:#244aff}
+#view-launch #presalePath::after{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(#ffffff5c 1px,transparent 1px) right top/12px 12px;
+  mask-image:linear-gradient(218deg,#000,transparent 39%)
+}
+#view-launch #presalePath .path-icon{background:#ffffff25;color:white}
+#view-launch #presalePath .path-kicker{color:#e0ecff}
+#view-launch #presalePath .path-copy{color:white}
+#view-launch #presalePath .path-action{background:white;color:#1135c9}
+#view-launch #presalePath:hover .path-action{background:#e8f3ff}
+#view-launch #newToken{background:var(--paper);color:var(--ink);border-color:var(--paper-3)}
+#view-launch #newToken::after{display:none}
+#view-launch #newToken .path-icon,#view-launch #newToken .path-action{color:var(--accent);background:var(--tint)}
+#view-launch #newToken .path-copy{color:var(--ink-2)}
+#view-launch #newToken:is(:hover,[aria-expanded=true]){border-color:var(--accent)}
+#view-launch #newToken:is(:hover,[aria-expanded=true]) .path-action{background:var(--brand);color:white}
+@media(max-width:780px){
+  #view-launch .launch-head{margin:4px 0 18px}
+  #view-launch .launch-head p{font-size:15px;margin-top:7px}
+  #view-launch .launch-head a{font-size:14px}
+  #view-launch .launch-path{padding:19px;gap:13px 12px;border-radius:16px}
+  #view-launch .path-title{font-size:24px}
+  #view-launch .path-copy{font-size:14px;line-height:1.5}
+  #view-launch .path-kicker{font-size:13px}
+  #view-launch .path-icon{width:44px;height:44px}
+  #view-launch .path-icon svg{width:23px;height:23px}
+  #view-launch .path-action{font-size:14px}
+}

@@ -172,6 +172,7 @@ try {
  await click("swapGo");await page.evaluate(()=>window.changeAccount({accounts:[]}));
  assert(!await page.locator("#reviewDialog").isVisible());assert(!await page.locator("#connect.on").count());
  stage="launch, pool and settings";
+ await page.locator(".lc-more summary").click();
  await page.locator("[data-view='launch']").click();
  assert.equal(await page.locator("#presalePath").getAttribute("href"),"https://launch.leanclient.app/");
  await fits();await click("newToken");
@@ -182,6 +183,7 @@ try {
    assert.equal(await page.locator("#newToken").getAttribute("aria-expanded"),"false");
    await click("newToken");await visible("#lName");
  }
+ await page.locator(".lc-more summary").click();
  await page.locator("[data-view='pools']").click();await page.locator('a[href="#create"]').first().click();
  if (V2_ENABLED) {
    await visible("#vCheck");
@@ -220,15 +222,16 @@ try {
    await visible(selector);
    assert.equal(await page.getAttribute(selector,"href"),"/agents");
  }
- assert.equal(await page.locator('.lc-more a[href="/presales"]').count(),1);
- assert.equal(await page.locator('.lc-more a[href="/proofs"]').count(),1);
+ assert.equal(await page.locator('.tabs>a[href="/presales"]').count(),1);
+ assert.equal(await page.locator('.tabs>a[href="/proofs"]').count(),1);
  assert.equal(await page.locator("#presalePath").getAttribute("href"),"/presales/new");
  await page.keyboard.press("Escape");
  assert.equal(await page.locator(".lc-more[open]").count(),0);
- await visible(".tabs [data-view=portfolio]");
+ await visible(".tabs > [data-view=presales]");
+ assert.equal(await page.locator(".tabs [data-view=portfolio]:visible").count(),0);
  const openPreview=async()=>{
    await page.locator("#lcPresales").scrollIntoViewIfNeeded();
-   await page.waitForFunction(()=>document.querySelector("#lcSaleStatus").textContent!=="Explore Lean Launch");
+   await page.waitForFunction(()=>document.querySelector("#lcSaleStatus").textContent!=="Checking Fair Launches…");
  };
  await openPreview();
  assert.equal(await page.locator("#lcSales a").count(),2);
@@ -239,9 +242,9 @@ try {
  assert.deepEqual(await page.locator("#lcSales em").allTextContents(),["Live","Upcoming"]);
  await fits();
  for (const [value,message] of [
-   [{...preview,presales:[]},"No live or upcoming presales"],
-   [{...preview,cluster:"devnet"},"Presale preview unavailable"],
-   [null,"Presale preview unavailable"]
+   [{...preview,presales:[]},"No live or upcoming Fair Launches"],
+   [{...preview,cluster:"devnet"},"Fair Launch preview unavailable"],
+   [null,"Fair Launch preview unavailable"]
  ]) {
    preview=value;
    await page.reload();
@@ -251,10 +254,12 @@ try {
  }
  stage="home and pool navigation";
  await page.goto(base+"/front.html");
+ await page.locator("#lcMarkets").scrollIntoViewIfNeeded();
  await visible("#lcRows .lc-entry");
  await fits();
  await page.locator("#lcSort [data-by=createdAt]").click();
  assert.equal(await page.locator("#lcSort [data-by=createdAt]").getAttribute("aria-pressed"),"true");
+ await page.locator(".lc-more summary").click();
  await page.locator(".tabs [data-view=pools]").click();
  await page.locator("#poolVersion").selectOption("2");
  await visible("#poolList [data-clear]");
@@ -298,7 +303,7 @@ try {
  console.log("Browser checks passed. Reader retry, exact amount, modal controls, both routes, stale quote, wallet change, creation, docs, clipboard and stake alias.",{requests,unsigned,writes});
 } catch(e) {
   console.error("Browser test failed",stage,e.name,errors,Array.from(methods));
-  console.error(String(e.stack).split("\n").filter(l=>l.includes("test/ui.mjs")).slice(-1));
+  console.error(String(e.stack).split("\n").filter(l=>/test\/(?:agentGuide|ui)\.mjs/.test(l)).slice(-3));
   if (page) console.error("Dialog",await page.locator("dialog[open]").evaluateAll(ds=>ds.map(d=>d.id)),"approval attempts",await page.evaluate(()=>window.reviewedPackets?.length));
   process.exitCode=1;
 } finally {await browser.close();}

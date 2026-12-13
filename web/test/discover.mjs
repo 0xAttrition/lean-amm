@@ -106,6 +106,8 @@ test("upcoming sales, expired records and creator wallets resolve separately",()
 
 test("one local search handles mints, wallets, titles, program relationships and receipt IDs",()=>{
   assert.equal(searchDiscover(index,"TIDE").sales[0].mint,sale.mint);
+  assert.deepEqual(searchDiscover(index,"Fair Launches").sales,index.sales);
+  assert.equal(searchDiscover(index,"upcoming Fair Launch").sales[0].mint,sale.mint);
   assert.equal(searchDiscover(index,lean).markets.length,2);
   const other={...index.markets[0],base:usdc,quote:sol,name:"USDC / SOL",venue:"Lean AMM v2"};
   assert.equal(searchDiscover({...index,markets:[other,...index.markets]},"lean").markets.includes(other),false);
@@ -163,7 +165,11 @@ if(process.env.BROWSER_DRIVER)test("Discover lifecycle, links, search, responsiv
     await page.click("[data-discover-clear]");
     await page.waitForSelector(".dc-market.dc-item",{timeout:3000});
     assert.equal(await page.evaluate(()=>state.reads),4);
+    assert.equal(await root.locator(".dc-sales h2").textContent(),"Fair Launches");
+    assert.equal(await root.locator(".dc-sales .dc-heading a").getAttribute("href"),"/presales");
     assert.equal(await root.locator(".dc-sale .dc-line > a").first().getAttribute("href"),"/presales/"+sale.presale);
+    assert.match(await root.locator(".dc-creator").first().textContent(),/5 Fair Launches/);
+    assert.doesNotMatch(await root.textContent(),/presale|Fair Launchs/i);
     assert.equal(await root.locator(".dc-creator .dc-line").first().getAttribute("href"),"/presales/creator/"+creator+"/mainnet-beta");
     assert.equal(await root.locator(".dc-markets .dc-program-link a").first().getAttribute("href"),"/p/"+amm);
     assert.equal(await root.locator(".dc-entry > a").first().getAttribute("href"),"/proofs/"+proof.id);
