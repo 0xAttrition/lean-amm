@@ -1,10 +1,12 @@
 import Lean.Util.CollectAxioms
-import Output
+import Ordinary
+import Transfer
+import NetFees
 open Lean
 
 run_cmd do
   let env ← getEnv
-  for mod in [`Settlement, `Payout, `CpiFrame, `Output] do
+  for mod in [`Settlement, `Payout, `CpiFrame, `Output, `Ordinary, `Transfer, `NetFees] do
     let some idx := env.getModuleIdx? mod | throwError "Missing module {mod}"
     let mut count := 0
     for c in env.header.moduleData[idx]!.constants do
