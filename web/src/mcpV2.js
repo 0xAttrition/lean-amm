@@ -107,7 +107,8 @@ export function v2Tools(rpc, { need, bytes, pk, read, keyArg, unitsArg, tool, so
       });
       need(proof.slot <= BigInt(slot), invalid);
       return { ...version, program_sha256: proof.sha256, program_data: address(proof.programData),
-        upgrade_authority: address(proof.authority), deployment_slot: String(proof.slot), verified_slot: slot };
+        program_frozen: proof.frozen, upgrade_authority: proof.frozen ? null : address(proof.authority),
+        deployment_slot: String(proof.slot), verified_slot: slot };
     } catch {
       need(false, "Could not verify the finalized Lean AMM v2 mainnet build. No pool data returned.");
     }

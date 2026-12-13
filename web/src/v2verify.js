@@ -1,6 +1,5 @@
-// Bind the configured cluster and release to the upgradeable Solana
-// program. A successful check describes this snapshot only. The authority
-// can upgrade the program, so repeat it before asking the wallet to sign.
+// Check the same pinned release before and after removal of upgrade authority.
+// Repeat the finalized read before asking the wallet to sign.
 import { PublicKey } from "@solana/web3.js";
 import { Buffer } from "buffer";
 import { V2_PROGRAM, V2_BUILD_SIZE, V2_BUILD_SHA256, V2_UPGRADE_AUTHORITY, V2_GENESIS } from "./v2deployment.js";
@@ -30,14 +29,20 @@ export async function readDeployment(connection) {
   check(d?.owner?.equals(loader) && d.executable === false &&
     (allocated === V2_BUILD_SIZE || allocated === 2 * V2_BUILD_SIZE), "Unexpected AMM v2 program allocation");
   const data = Buffer.from(d.data);
-  check(data.readUInt32LE(0) === 3 && data[12] === 1, "Unexpected AMM v2 upgrade status");
-  const authority = new PublicKey(data.subarray(13,45));
-  check(authority.toBase58() === V2_UPGRADE_AUTHORITY, "AMM v2 upgrade authority changed");
+  // ProgramData serializes Option<Pubkey> at byte 12. None can leave the
+  // former authority in bytes 13–44. The executable always starts at byte 45.
+  check(data.readUInt32LE(0) === 3 && (data[12] === 0 || data[12] === 1),
+    "Unexpected AMM v2 upgrade status");
+  const frozen = data[12] === 0;
+  const authority = frozen ? null : new PublicKey(data.subarray(13,45));
+  check(frozen || authority.toBase58() === V2_UPGRADE_AUTHORITY, "AMM v2 upgrade authority changed");
+  const slot = data.readBigUInt64LE(4);
+  check(slot > 0n && slot <= BigInt(Number.MAX_SAFE_INTEGER), "Invalid AMM v2 deployment slot");
   check(!data.subarray(45 + V2_BUILD_SIZE).some(Boolean), "Unexpected code after the AMM v2 build");
   check(globalThis.crypto?.subtle, "SHA-256 verification is unavailable");
   const bytes = data.subarray(45,45+V2_BUILD_SIZE);
   const digest = await globalThis.crypto.subtle.digest("SHA-256",bytes);
   const sha256 = Buffer.from(digest).toString("hex");
   check(sha256 === V2_BUILD_SHA256, "AMM v2 differs from the pinned build");
-  return {program,programData,authority,slot:data.readBigUInt64LE(4),sha256,size:V2_BUILD_SIZE,allocated};
+  return {program,programData,authority,frozen,slot,sha256,size:V2_BUILD_SIZE,allocated};
 }

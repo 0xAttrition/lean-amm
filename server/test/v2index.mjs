@@ -245,9 +245,26 @@ async function ready(options) {
   return f;
 }
 const doubled = await ready({doubled:true});
-doubled.read("/v2/pools");
+assert.equal(doubled.read("/v2/pools").programFrozen,false);
+assert.equal(doubled.read("/v2/pools").upgradeAuthority,V2_UPGRADE_AUTHORITY);
+for (const clear of [false,true]) {
+  const frozen = await ready({doubled:!clear, change:edit=>edit(programData,b=>{
+    b[12]=0;
+    if (clear) b.fill(0,13,45);
+  })});
+  for (const route of ["/v2/pools","/v2/positions","/v2/activity"]) {
+    const v = frozen.read(route);
+    assert.equal(v.programFrozen,true);
+    assert.equal(v.upgradeAuthority,null);
+    assert.equal(v.sha256,digest(bytes).toString("hex"));
+  }
+}
 for (const change of [
-  edit=>edit(programData,b=>{ b[45]^=1; }), edit=>edit(programData,b=>{ b[12]=0; }),
+  edit=>edit(programData,b=>{ b[45]^=1; }), edit=>edit(programData,b=>{ b[12]=2; }),
+  edit=>edit(programData,b=>{ b[12]=0; b[45]^=1; }),
+  edit=>edit(programData,b=>{ b[12]=0; b[b.length-1]=1; }),
+  edit=>edit(programData,b=>{ b[12]=0; b[0]=2; }),
+  edit=>edit(programData,b=>{ b[12]=0; b.writeBigUInt64LE(0n,4); }),
   edit=>edit(programData,b=>{ b[13]^=1; }), edit=>edit(programData,b=>{ b[b.length-1]=1; }),
   edit=>edit(V2_PROGRAM,b=>{ b[4]^=1; }), edit=>edit(V2_PROGRAM,(b,a)=>{ a.executable=false; }),
   edit=>edit(pool,b=>{ b[7]=49; }), edit=>edit(pool,(b,a)=>{ a.owner=key("v1"); }),

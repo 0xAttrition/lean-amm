@@ -83,7 +83,8 @@ export function createV2Index({ upstream, prices, now = Date.now, enabled = V2_H
     if (!["/v2/activity","/v2/pools","/v2/positions","/v2/trades","/v2/chart","/v2/volume"].includes(endpoint)) return missing();
     if (!latest || now()-latest.updated > MAX_AGE) return unavailable();
     const base = { version:2, program:V2_PROGRAM, sha256:V2_BUILD_SHA256, updated:latest.updated,
-      verifiedSlot:latest.pin.slot, deployedSlot:latest.pin.deployedSlot };
+      verifiedSlot:latest.pin.slot, deployedSlot:latest.pin.deployedSlot,
+      programFrozen:latest.pin.programFrozen, upgradeAuthority:latest.pin.upgradeAuthority };
     if (endpoint === "/v2/pools") {
       const q = params(url,["pool","mint","limit","after"]);
       const pool = q.key("pool"), mint = q.key("mint");

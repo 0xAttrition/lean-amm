@@ -18,7 +18,7 @@ const { default: handler } = await import("../api/mcp.js");
 const { readV2ForTools } = await import("../api/rpc.js");
 
 const test = V2_ENABLED ? runTest : runTest.skip;
-const elf = V2_ENABLED ? readFileSync(new URL("../../build/lean_amm_v2.so", import.meta.url)) : null;
+const elf = V2_ENABLED ? readFileSync(process.env.LEAN_AMM_V2_TEST_ELF || new URL("../../build/lean_amm_v2.so", import.meta.url)) : null;
 if (elf) assert.equal(createHash("sha256").update(elf).digest("hex"), V2_BUILD_SHA256);
 
 const key = label => new PublicKey(createHash("sha256").update(label).digest());
@@ -305,12 +305,35 @@ test("the enabled interface keeps v1 and v2 separate and rejects malformed input
   assert.equal(r.calls.length, 0);
 });
 
+test("a verified freeze removes the upgrade authority without disabling reads or unsigned swaps", async () => {
+  const f = fixture(), r = relay(f);
+  const before = await result(r, "get_v2_pool", inspect(f));
+  assert.equal(before.program_frozen, false);
+  assert.equal(before.upgrade_authority, V2_UPGRADE_AUTHORITY);
+  f.data[12] = 0;
+  const pool = await result(r, "get_v2_pool", inspect(f));
+  assert.equal(pool.program_frozen, true);
+  assert.equal(pool.upgrade_authority, null);
+  assert.equal(pool.program_sha256, V2_BUILD_SHA256);
+  f.data.fill(0, 13, 45);
+  const q = await result(r, "quote_v2_swap", f.quote);
+  assert.equal(q.program_frozen, true);
+  assert.equal(q.upgrade_authority, null);
+  const built = await result(r, "build_v2_swap", buildArgs(q));
+  assert.equal(built.program_frozen, true);
+  assert.equal(built.upgrade_authority, null);
+  f.data[45] ^= 1;
+  await fails(r, "build_v2_swap", buildArgs(q), /verify/);
+});
+
 test("the finalized genesis, authority, loader and ELF must match on every v2 read", async () => {
   const r = relay();
   r.options.genesis = "do-not-echo";
   await fails(r, "list_v2_pools", {}, /verify/);
   assert.equal(r.calls.length, 1);
-  for (const change of [f => f.data[45] ^= 1, f => f.data[45 + elf.length] = 1, f => f.data[13] ^= 1, f => f.data[12] = 0,
+  for (const change of [f => f.data[45] ^= 1, f => f.data[45 + elf.length] = 1, f => f.data[13] ^= 1, f => f.data[12] = 2,
+    f => { f.data[12] = 0; f.data[45 + elf.length] = 1; },
+    f => { f.data[12] = 0; f.reference[4] ^= 1; },
     f => f.reference[4] ^= 1, f => f.data.writeBigUInt64LE(411n, 4)]) {
     const f = fixture(), r = relay(f);
     change(f);

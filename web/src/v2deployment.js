@@ -1,6 +1,6 @@
-// The web and server directories are separate deployment roots. Keep
-// web/src/v2deployment.js and server/v2deployment.mjs byte-identical.
-// web/test/v2relay.mjs checks the copies and both relay implementations.
+// The web and server directories deploy separately. web/test/v2relay.mjs
+// checks that the release and layout constants match the read-only index.
+// The legacy relay only handles v1.
 // Verified on mainnet at deployment slot 480486410. Web clients also check
 // program identity and bytes on chain. No runtime address override.
 export const V2_ENABLED = true;

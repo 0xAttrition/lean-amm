@@ -68,12 +68,16 @@ export async function deployment(rpc) {
   const program = raw(rows[0], LOADER, true), data = raw(rows[1], LOADER);
   check(program.length === 36 && program.readUInt32LE(0) === 2 && key(program,4) === PROGRAM_DATA);
   check([V2_BUILD_SIZE, V2_BUILD_SIZE * 2].includes(data.length - 45) &&
-    data.readUInt32LE(0) === 3 && data[12] === 1 && key(data,13) === V2_UPGRADE_AUTHORITY);
+    data.readUInt32LE(0) === 3 && (data[12] === 0 || data[12] === 1));
+  // Loader None may leave the former authority in the fixed 45-byte header.
+  const programFrozen = data[12] === 0;
+  const upgradeAuthority = programFrozen ? null : key(data,13);
+  check(programFrozen || upgradeAuthority === V2_UPGRADE_AUTHORITY);
   const image = data.subarray(45, 45+V2_BUILD_SIZE);
   check(sha().update(image).digest("hex") === V2_BUILD_SHA256 && !data.subarray(45+V2_BUILD_SIZE).some(Boolean));
   const deployedSlot = Number(u64(data,4));
   check(positive(deployedSlot) && deployedSlot < slot);
-  return { slot, deployedSlot };
+  return { slot, deployedSlot, programFrozen, upgradeAuthority };
 }
 
 function parsePool(address, account) {

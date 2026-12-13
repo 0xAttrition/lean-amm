@@ -9,7 +9,7 @@ import {
   V2_ENABLED, V2_PROGRAM, V2_UPGRADE_AUTHORITY, V2_BUILD_SIZE, V2_BUILD_SHA256, V2_GENESIS,
 } from "../src/v2deployment.js";
 
-const path=new URL("../../build/lean_amm_v2.so",import.meta.url);
+const path=process.env.LEAN_AMM_V2_TEST_ELF || new URL("../../build/lean_amm_v2.so",import.meta.url);
 assert(existsSync(path),"Build lean_amm_v2.so first. See https://proofs.leanclient.app/amm-v2#replay");
 const elf = readFileSync(path);
 assert.equal(elf.length,V2_BUILD_SIZE);
@@ -50,11 +50,17 @@ if (V2_ENABLED) {
   assert.equal(configured.reads(),0);
 }
 for (const extra of [0,elf.length]) {
-  const sample=fixture(extra);
-  assert.deepEqual(await readDeployment(sample.connection),{
-    program,programData:address,authority,slot:123456789n,sha256:V2_BUILD_SHA256,size:elf.length,allocated:elf.length+extra,
-  });
-  assert.equal(sample.reads(),2);
+  for (const state of ["upgradeable","frozen","cleared"]) {
+    const sample=fixture(extra);
+    const frozen=state!=="upgradeable";
+    if (frozen) sample.d.data[12]=0;
+    if (state==="cleared") sample.d.data.fill(0,13,45);
+    assert.deepEqual(await readDeployment(sample.connection),{
+      program,programData:address,authority:frozen?null:authority,frozen,slot:123456789n,
+      sha256:V2_BUILD_SHA256,size:elf.length,allocated:elf.length+extra,
+    });
+    assert.equal(sample.reads(),2);
+  }
 }
 const wrongNetwork=fixture();
 wrongNetwork.connection.getGenesisHash=async()=>"different-cluster";
@@ -71,15 +77,25 @@ for (const [mutate,problem] of [
   [({d})=>d.owner=PublicKey.default,/allocation/],
   [({d})=>d.executable=true,/allocation/],
   [({d})=>d.data[0]=2,/status/],
-  [({d})=>d.data[12]=0,/status/],
-  [({d})=>d.data[13]^=1,/authority/],
+  [({d})=>d.data[12]=2,/status/],
+  [({d})=>d.data[12]=255,/status/],
+  [({d})=>d.data.writeBigUInt64LE(0n,4),/deployment slot/],
+  [({d})=>d.data.writeBigUInt64LE(1n<<63n,4),/deployment slot/],
   [({d})=>d.data[45]^=1,/pinned build/],
   [({d})=>d.data[d.data.length-1]=1,/Unexpected code/],
   [({d})=>d.data=d.data.subarray(0,d.data.length-1),/allocation/],
   [({d})=>d.data=d.data.subarray(0,44+V2_BUILD_SIZE),/allocation/],
 ]) {
-  const sample=fixture(elf.length);
-  mutate(sample);
-  await assert.rejects(()=>readDeployment(sample.connection),problem);
+  for (const flag of [0,1]) {
+    const sample=fixture(elf.length);
+    sample.d.data[12]=flag;
+    mutate(sample);
+    await assert.rejects(()=>readDeployment(sample.connection),problem);
+  }
+}
+for (const mutate of [b=>b[13]^=1,b=>b.fill(0,13,45)]) {
+  const sample=fixture();
+  mutate(sample.d.data);
+  await assert.rejects(()=>readDeployment(sample.connection),/authority/);
 }
 console.log("V2 deployment gate, loader, authority, genesis, size, padding and build SHA-256 passed");

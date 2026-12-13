@@ -17,10 +17,18 @@ import * as V from "../src/v2client.js";
 
 const source = file => readFileSync(new URL(file, import.meta.url),"utf8");
 const policy = source("../src/v2deployment.js");
-// The web-only release has no v2 server. When present, check both copies
-// and run the full Railway allowlist plus v1 cache-isolation tests.
+// The history index and wallet verify the same release. Only the web relay
+// accepts v2 writes. Keep the legacy relay and v1 cache isolated from v2.
 const withServer=existsSync(new URL("../../server/v2deployment.mjs",import.meta.url));
-if (withServer) assert(policy===source("../../server/v2deployment.mjs"),"Release policies differ");
+if (withServer) {
+  const web = await import("../src/v2deployment.js");
+  const server = await import("../../server/v2deployment.mjs");
+  for (const key of ["V2_ENABLED","V2_PROGRAM","V2_BUILD_SIZE","V2_BUILD_SHA256","V2_UPGRADE_AUTHORITY",
+    "V2_GENESIS","POOL_SIZE","POSITION_SIZE","POOL_MAGIC","POSITION_MAGIC"]) {
+    assert.notEqual(web[key],undefined);
+    assert.equal(server[key],web[key],"Release pins differ for "+key);
+  }
+}
 assert(policy.includes("export const V2_ENABLED = "+V2_ENABLED+";"));
 assert.equal(V2_PROGRAM,"E7t84KhzNoYonT5UmzYKPVvW3WJKazj2Q34A1fhiCDJs");
 assert.equal(V2_BUILD_SIZE,44616);
@@ -46,7 +54,7 @@ for (const [env,expected] of [
 function loadRelay(railway,gate) {
   const requests = [];
   const context = vm.createContext({
-    Buffer, createHash, verifySignature, gate, process: {env:{LEAN_AMM_PROGRAM:V2_PROGRAM}},
+    Buffer, createHash, verifySignature, gate, process: {env:{LEAN_AMM_PROGRAM:railway?v1.toBase58():V2_PROGRAM}},
     UPSTREAM: "local-fixture", AbortSignal: { timeout:()=>undefined },
     upstream: async(method,params) => { requests.push({method,params}); return {status:200,body:Buffer.alloc(0)}; },
     fetch: async (destination, options) => {
@@ -59,14 +67,14 @@ function loadRelay(railway,gate) {
   }, { codeGeneration:{strings:false,wasm:false} });
   const selectable = policy.replace("const V2_ENABLED = "+V2_ENABLED,"const V2_ENABLED = gate").replace(/^export /gm,"");
   const code = railway ?
-    section(server,"const V1_PROGRAM","const ORIGINS") +
+    section(server,"const PROGRAM =","const ORIGINS") +
     section(server,"const TOKEN =","const TRUSTED") +
-    section(server,"const B58 =","/** The client's address") +
+    section(server,"const B58 =","function clientIp(") +
     section(server,"const recent =","/** Asks the RPC node") +
     section(server,"async function rpc(","// ---") +
     section(server,"const isKey =","const searchCache") :
     section(api,"const V1_PROGRAM").replace("export default async function handler","async function handler");
-  vm.runInContext(selectable + "\n" + code, context);
+  vm.runInContext(railway ? code : selectable + "\n" + code, context);
   return async (method,params) => {
     requests.length = 0;
     const body = {jsonrpc:"2.0",id:1,method,params:structuredClone(params)};
@@ -208,7 +216,7 @@ const v1Call = plain(v1);
 v1Call.data[0]=2;
 v1Call.data=v1Call.data.subarray(0,18);
 const options={encoding:"base64",skipPreflight:true,maxRetries:100};
-for (const railway of withServer?[false,true]:[false]) for (const gate of [false,true]) {
+for (const railway of withServer?[false,true]:[false]) for (const gate of railway?[false]:[false,true]) {
   const relay=loadRelay(railway,gate);
   const passes = async (params,expected) => assert.equal(!!await relay("getProgramAccounts",params),expected);
   const sends = async (bytes,expected) => {

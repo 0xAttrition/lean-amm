@@ -4,6 +4,8 @@ The read-only v2 routes use one shared snapshot. A refresh runs at startup and o
 
 The server checks the pinned mainnet program and deployed bytes on each refresh. Only finalized transactions up through the verified slot are included. Legacy, v0 and v1 transactions are supported. A missing response or an undecodable swap creates a coverage gap. Do not use partial volume as a full-day total. To run without the v2 reads set the server option `AMM_HISTORY_DISABLED=1` before launch.
 
+The response reports `programFrozen` and `upgradeAuthority`. A frozen deployment must still match the pinned executable and be read after its deployment slot. While upgrades are possible the authority must match the release record. The loader can retain unused bytes in a header after revocation, so the authority option tag determines which state applies.
+
 ## GET routes
 
 All addresses use base58. Amounts and on-chain counters use decimal strings of raw units. Version 2 responses include the pinned program, digest, deployment and verification slots and an update time in milliseconds.
